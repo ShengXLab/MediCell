@@ -27,6 +27,8 @@ import sys
 import tempfile
 import threading
 
+from script.helpers.ld_contracts import normalize_populations, population_samples
+
 REPO = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(REPO, "script")
 
@@ -150,24 +152,18 @@ def conda_exe():
     return miniforge if os.path.isfile(miniforge) else "conda"
 
 
-def with_bundled_r_libs(env_name, env):
-    """Prepend staged tools/R_libs/<env_name> to R_LIBS_USER when available."""
-    rlib = os.path.join(REPO, "tools", "R_libs", env_name)
-    if os.path.isdir(rlib):
-        env = env.copy()
-        prev = env.get("R_LIBS_USER", "")
-        env["R_LIBS_USER"] = rlib + (os.pathsep + prev if prev else "")
-    return env
-
-
 def make_conda_runner(env_base):
     """Build a thread-safe subprocess runner supporting conda or conda-pack env_base."""
     print_lock = threading.Lock()
 
     def conda_run(env_name, cmd, env):
-        env = with_bundled_r_libs(env_name, env)
+        # Match the installer checks, including R launched inside Bash steps.
+        env = env.copy()
+        for key in ("R_HOME", "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE"):
+            env.pop(key, None)
+        for key in ("R_ENVIRON", "R_ENVIRON_USER", "R_PROFILE", "R_PROFILE_USER"):
+            env[key] = os.devnull
         if env_base:
-            env = env.copy()
             bindir = os.path.join(env_base, env_name, "bin")
             env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
             full = cmd
@@ -360,7 +356,9 @@ def build_twas_parser():
     data.add_argument("--snp-annot-file", default="", help="single-file genotype panel SNP annotation (used by alignGWAS)")
     data.add_argument("--gwas-dir", default="", help="directory holding GWAS files (used by legacy --gwas-profile)")
     data.add_argument("--g1000-vcf-pattern", default="", help="1000G Phase 3 VCF pattern with {chr} placeholder")
-    data.add_argument("--g1000-samples", default="", help="1000G sample list matching the GWAS ancestry")
+    data.add_argument("--g1000-samples", default="", help="explicit custom 1000G sample list (alternative to population selection)")
+    data.add_argument("--g1000-panel", default="", help="1000G panel with sample/pop/super_pop columns; requires --ld-populations")
+    data.add_argument("--ld-populations", default="", help="comma-separated LD populations, e.g. EUR,EAS or CEU,GBR; no default")
     data.add_argument("--gene-pos", default="", help="gene position annotation CSV (gene_id/gene_name columns)")
     data.add_argument("--ld-dosage-dir", default="", help="pre-extracted 1000G dosage directory (skips extractLD extraction)")
     data.add_argument("--gwas-summary", default="",
@@ -384,7 +382,7 @@ def build_twas_parser():
     gen.add_argument("--gwas-population", default=None,
                      help="GWAS ancestry label (e.g. EUR, EAS, EUR_EAS); defaults --ld-panel-id when omitted")
     gen.add_argument("--ld-panel-id", default=None,
-                     help="LD panel id matched to GWAS ancestry (defaults to --gwas-population, else EUR_EAS)")
+                     help="LD output label (defaults to selected populations, then explicit --gwas-population; no ancestry default)")
     gen.add_argument("--twas-model-set", choices=["unfiltered", "filtered-signif"], default="filtered-signif",
                      help="weight DB for runTWAS (default filtered-signif; buildDB always retains unfiltered DB for buildLD)")
     gen.add_argument("--cores", type=int, default=None, help="parallel cores/workers across pipeline steps (default 4)")
@@ -581,7 +579,6 @@ def resolve_twas_gwas_mode(parser, args):
         if args.gwas_summary
         else (os.path.join(gwas_dir, args.gwas_prefix + "_filt.tsv") if args.gwas_prefix else "")
     )
-    args.ld_panel_id = args.ld_panel_id or args.gwas_population or "EUR_EAS"
     args.gwas_profile_active = profile
     args.gwas_manifest_active = manifest
 
@@ -629,12 +626,33 @@ def parse_args(argv=None):
     if any(step in args.steps for step in ("buildDB", "runTWAS")) and not args.twas_model_set:
         p.error("--twas-model-set (unfiltered or filtered-signif) is required for buildDB and runTWAS")
 
+    try:
+        args.ld_populations = normalize_populations(args.ld_populations) if args.ld_populations else []
+    except ValueError as exc:
+        p.error(str(exc))
+    if bool(args.g1000_panel) != bool(args.ld_populations):
+        p.error("--g1000-panel and --ld-populations must be supplied together")
+    if args.g1000_samples and args.ld_populations:
+        p.error("choose --g1000-samples OR --g1000-panel with --ld-populations")
+    if args.ld_dosage_dir and (args.ld_populations or args.g1000_panel):
+        p.error("--ld-dosage-dir cannot be population-filtered; use already-subset dosages with --ld-panel-id")
+    if "extractLD" in args.steps:
+        if not args.ld_dosage_dir and not (args.g1000_samples or args.ld_populations):
+            p.error("extractLD requires --g1000-samples OR --g1000-panel with --ld-populations")
+        if args.ld_populations:
+            try:
+                population_samples(args.g1000_panel, ",".join(args.ld_populations))
+            except (OSError, ValueError) as exc:
+                p.error(str(exc))
+        if args.ld_dosage_dir and args.g1000_samples:
+            print("[ld] WARNING: --g1000-samples is not applied to pre-extracted dosages", file=sys.stderr)
+
     required_inputs = {
         "inferExp": ("bulk_tpm", "enigma_ref", "cibersortx_frax"),
         "peerCov": ("covariates",),
         "trainModel": ("snp_annot_pattern", "genotype_pattern", "gene_annot"),
         "alignGWAS": ("snp_annot_file",) if args.gwas_manifest else ("snp_annot_file", "gwas_dir"),
-        "extractLD": ("snp_annot_pattern",) if args.ld_dosage_dir else ("snp_annot_pattern", "g1000_vcf_pattern", "g1000_samples"),
+        "extractLD": ("snp_annot_pattern",) if args.ld_dosage_dir else ("snp_annot_pattern", "g1000_vcf_pattern"),
         "summarizeTWAS": ("gene_pos",),
     }
     missing = sorted({
@@ -647,6 +665,10 @@ def parse_args(argv=None):
         p.error("selected steps require: " + ", ".join(missing))
 
     resolve_twas_gwas_mode(p, args)
+    args.ld_panel_id = args.ld_panel_id or "_".join(args.ld_populations) or args.gwas_population
+    if set(args.steps) & {"extractLD", "buildLD", "runTWAS"} and not args.ld_panel_id:
+        p.error("LD steps require --ld-populations, --ld-panel-id, or an explicit --gwas-population label")
+    args.ld_panel_id = args.ld_panel_id or "unspecified"
     return args
 
 
@@ -935,6 +957,8 @@ def build_twas_base_env(args, dirs):
         "MC_GWAS_POPULATION": args.gwas_population or "",
         "MC_G1000_VCF_PATTERN": abspath_opt(args.g1000_vcf_pattern),
         "MC_G1000_SAMPLES": abspath_opt(args.g1000_samples),
+        "MC_G1000_PANEL": abspath_opt(args.g1000_panel),
+        "MC_LD_POPULATIONS": ",".join(args.ld_populations),
         "MC_GENE_POS": abspath_opt(args.gene_pos),
         "MC_SAMPLE_ID_POLICY": args.sample_id_policy,
         "MC_COV_LAYOUT": args.cov_layout,

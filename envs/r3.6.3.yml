@@ -8,3 +8,10 @@ dependencies:
   - r-stringr
   - r-rcpp
   - zlib
+  # PEER is built from pinned source by setup.sh in this R environment.
+  - cmake>=3.16,<4
+  - swig>=4,<4.3
+  - make
+  - gcc_linux-64=9
+  - gxx_linux-64=9
+  - gfortran_linux-64=9

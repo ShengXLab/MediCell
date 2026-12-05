@@ -58,7 +58,7 @@ Invoked by `python3 medicell.py lincs` (or `python3 medicell.py --lincs`).
 | `gwas_control.py` | `M05_DataProcess_GWAS_metal.sh` | Generates METAL control scripts, runs `metal`, and validates output variant counts/schema for standard and legacy modes. |
 | `legacy_sle_align.R` | `M05_DataProcess_GWAS_align4METAL.R` | Isolated legacy adapter reproducing historical SLE GWAS alignment (retained solely for `--gwas-profile` reproduction). |
 | `legacy_sle_metal.sh` | `gwas_control.py` | Isolated legacy adapter reproducing historical SLE METAL formatting (retained solely for `--gwas-profile` reproduction). |
-| `ld_contracts.py` | `M06_LD.sh`, `M06_Makeld.sh` | Extracts SNP site lists, validates sample order, converts `bcftools` genotypes to dosages, aligns dosages to SNP annotations, and checks LD outputs. |
+| `ld_contracts.py` | `M06_LD.sh`, `M06_Makeld.sh` | Selects population unions from standard 1000G panels, extracts SNP site lists, validates sample order, converts `bcftools` genotypes to dosages, aligns dosages to SNP annotations, and checks LD outputs. |
 | `parallel_run.py` | `M06_LD.sh`, `M06_Makeld.sh`, `M07_TWAS.sh` | Portable Python `ThreadPoolExecutor` runner for executing exported Bash worker functions in parallel with fail-fast error propagation. |
 | `lincs_fgsea_lib.R` | `L02_lincs_enrichment.R` | GMT parser, z-score direction inference, `fgsea` wrapper, and L1000 Phase 1/2 metadata annotator. |
 | `lincsTissueSpecific.R` | `L03_lincs_drug_score.sh` | Filters LINCS hits (e.g., excluding `^BRD-\|trt_sh.css`), ranks by `pval` or `padj`, and exports top-N perturbations and `leadingEdge` gene lists. |
@@ -66,3 +66,22 @@ Invoked by `python3 medicell.py lincs` (or `python3 medicell.py --lincs`).
 | `formatZscoreSpecific.pl` | `L03_lincs_drug_score.sh` | Extracts TWAS z-scores for leading-edge genes per cell type (supports named CSV/TSV headers as well as legacy 13-column whitespace tables). |
 | `getZscoreSpecificMatrix.R` | `L03_lincs_drug_score.sh` | Computes cross-cell-type expression specificity (`expZscore`, requiring `>= 2` overlapping cell types) and sums `|TWAS_zscore| * expZscore` over leading-edge genes for each drug. |
 
+
+## Runtime installation and LD selection contracts
+
+- `../setup.sh` installs ENIGMA into `R4.4.3` and builds PEER with `r3.6.3`;
+  `check_runtime.R enigma|peer [library]` checks the selected library, required
+  ENIGMA APIs/constructor, and a finite native PEER fit. Host-built
+  `tools/R_libs/` copies are not injected into runtime search paths.
+- Fresh `M06_LD.sh` extraction requires `MC_LD_PANEL_ID` and either
+  `MC_G1000_PANEL` + comma-separated `MC_LD_POPULATIONS`, or
+  `MC_G1000_SAMPLES` (not both). Population selection is the deduplicated
+  union of `pop`/`super_pop` matches, preserving panel row order. Each selected
+  sample must be present in every requested chromosome VCF.
+- `MC_LD_SKIP_EXTRACT=1` reuses existing dosages; population selectors are
+  rejected. It does not re-filter samples. AF remains pre-subset AF.
+- Fresh dosages retain `.samples.txt` sidecars; aligned chromosome metadata
+  records selection mode/source/populations, sample count, and sample SHA-256.
+  Cached inputs without sidecars explicitly record unknown sample provenance.
+
+Pipeline subprocesses clear inherited `R_HOME`/`R_LIBS*` and disable user/site R startup files in both Conda and `--env-base` modes; this also applies to R invoked inside Bash steps.

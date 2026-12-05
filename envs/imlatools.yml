@@ -8,4 +8,4 @@ dependencies:
   - numpy
   - scipy
   - sqlalchemy
-  - bcftools
+  - bcftools>=1.9

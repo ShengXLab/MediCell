@@ -95,6 +95,45 @@ def align(annot, source, output, chrom):
     print(f'Aligned {count} SNPs; AF computed before sample subset (not re-estimated)')
 
 
+def normalize_populations(value):
+    tokens = [x.strip().upper() for x in value.split(',')]
+    if not tokens or any(not re.fullmatch('[A-Z][A-Z0-9]*', x) for x in tokens):
+        raise ValueError('LD populations must be nonempty comma-separated population codes')
+    if len(set(tokens)) != len(tokens):
+        raise ValueError('Duplicate LD population codes')
+    return tokens
+
+
+def population_samples(panel, populations, output=None):
+    tokens = normalize_populations(populations)
+    with open(panel, encoding='utf-8-sig') as f:
+        rows = [line.split() for line in f if line.strip()]
+    if not rows or len(set(rows[0])) != len(rows[0]) or not {'sample', 'pop', 'super_pop'} <= set(rows[0]):
+        raise ValueError('1000G panel requires unique sample, pop, and super_pop columns')
+    header = rows[0]
+    indexes = [header.index(x) for x in ('sample', 'pop', 'super_pop')]
+    records = []
+    seen = set()
+    for row in rows[1:]:
+        if len(row) != len(header):
+            raise ValueError('Malformed 1000G panel row')
+        sample, pop, super_pop = (row[i] for i in indexes)
+        if sample in seen:
+            raise ValueError('Duplicate 1000G panel sample: ' + sample)
+        seen.add(sample)
+        records.append((sample, pop.upper(), super_pop.upper()))
+    known = {code for _, pop, super_pop in records for code in (pop, super_pop)}
+    unknown = set(tokens) - known
+    if unknown:
+        raise ValueError('Unknown/unrepresented LD populations: ' + ','.join(sorted(unknown)))
+    selected = [sample for sample, pop, super_pop in records if pop in tokens or super_pop in tokens]
+    if len(selected) < 2:
+        raise ValueError('At least two LD samples must be selected from the panel')
+    if output is not None:
+        Path(output).write_text('\n'.join(selected) + '\n')
+    return selected
+
+
 def samples(requested, available, output):
     wanted = Path(requested).read_text().splitlines()
     have = Path(available).read_text().splitlines()
@@ -156,7 +195,7 @@ def covariance(path):
 
 
 if __name__ == '__main__':
-    commands = {'sites': sites, 'align': align, 'samples': samples, 'gt': gt, 'check-many': check_many, 'covariance': covariance}
+    commands = {'sites': sites, 'align': align, 'samples': samples, 'population-samples': population_samples, 'gt': gt, 'check-many': check_many, 'covariance': covariance}
     try:
         commands[sys.argv[1]](*sys.argv[2:])
     except (ValueError, OSError, KeyError, TypeError) as e:

@@ -16,6 +16,35 @@ outputs via `test/check_results.py`, and then invokes `test/run_lincs.sh` to
 verify the LINCS workflow (including the `M01` + `M08` -> `L01`–`L03` handoff
 when `data/ref/lincs/` is unpacked).
 
+## Focused runtime and LD regression checks
+
+```bash
+bash setup.sh --check-only
+conda run -n imlatools python -I -B test/test_runtime_setup.py
+conda run -n imlatools python -I -B test/test_ld_populations.py
+```
+
+The runtime test covers the installation entry point, R-library isolation,
+and rejection of an empty package library in both R runtimes. It also launches
+real R 4.4.3/R 3.6.3 with incompatible library variables and failing startup
+profiles, through both Conda and `--env-base`, directly and inside Bash. `setup.sh --check-only` additionally tests installed ENIGMA APIs and
+a native PEER fit. To exercise the source-build path even when packages are
+already installed, use `bash setup.sh --skip-env-create --reinstall` (optionally
+with `--enigma-src` and `--peer-src` for offline pinned sources).
+
+The LD test uses synthetic panels and a four-sample VCF: population unions and
+order, invalid/ambiguous selectors, label reuse, custom-list/cached-input
+compatibility, and real bcftools extraction with pre-subset AF and collision
+protection. Run it in `imlatools` so the bcftools test is not skipped. The
+full smoke test retains its explicit custom sample-list workflow.
+
+The final small-data TWAS-to-LINCS handoff can fail when the selected
+direction retains only one overlapping cell type. The existing cross-cell-type
+scoring guard then reports `requires at least 2 overlapping cell types`;
+this has also occurred before the runtime/LD changes. Do not remove that guard
+to make a smoke test pass. Report the full-suite result separately from the
+focused tests and the 12-step TWAS check.
+
 ## Staged chromosome 10 dataset (`test/data/`)
 
 | Item | Summary |

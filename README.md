@@ -19,10 +19,12 @@ perturbations per cell type.
 
 ## Installation
 
-Requirements: an `x86_64` Linux system with `conda`. The software is pre-packaged
-and ready to run directly after unpacking and creating the conda environments.
+Requirements: an `x86_64` Linux system with Conda. Use the scripts and YAMLs
+from the same checkout/version. Creating the YAML environments **alone does not
+install ENIGMA or PEER**; run `setup.sh` as described below.
 
-1. Download and unpack the release archives from GitHub Releases:
+1. Unpack the release tool/reference assets (or supply your own METAL and
+   MetaXcan paths with `--metal-bin` and `--metaxcan-dir`):
 
 ```bash
 tar xzf medicell-software.tar.gz
@@ -30,25 +32,68 @@ tar xzf medicell-ref-data.tar.gz -C MediCell/data
 cd MediCell
 ```
 
-This creates `MediCell/` with the reference databases placed at `MediCell/data/ref/`
-(`data/ref/lincs/LINCS_PRL_top250_human.gmt`, `LINCS_PRL_top250.gmt`,
-`GSE92742_Broad_LINCS_pert_info.txt.gz`, and `GSE70138_Broad_LINCS_pert_info_2017-03-06.txt.gz`).
+The reference archive belongs under `MediCell/data/`, producing `data/ref/lincs/`.
+An older release archive may predate the current source: use `setup.sh`,
+`envs/`, and `script/` from the same version as `medicell.py`.
+A Git checkout does not include the ignored `tools/` binaries or reference data.
 
-2. Create the three runtime conda environments:
+2. Create the runtimes and install the two source-only R packages:
 
 ```bash
-conda env create -f envs/R4.4.3.yml
-conda env create -f envs/r3.6.3.yml
-conda env create -f envs/imlatools.yml
+bash setup.sh
 ```
 
-| Component | Location / Name | Description |
+The installer creates missing environments, reuses existing ones without
+recreating them, installs missing/broken packages into the selected R's own
+`.Library`, and fails if a functional check fails. It does not install either
+R package into the Python environment and does not reuse an R 3.4.3 binary.
+The PEER YAML includes CMake 3, SWIG, make, and a GCC 9 toolchain for its native
+bindings. Existing PEER environments missing that toolchain are repaired when
+PEER needs building. Other missing dependencies in an existing environment
+should be resolved against its YAML before retrying.
+
+| Component | Runtime | Installation |
 |---|---|---|
-| conda env `R4.4.3` | `envs/R4.4.3.yml` | R 4.4.3 runtime for ENIGMA, elastic-net training, SQLite DBs, GWAS processing, and `fgsea` LINCS enrichment |
-| conda env `r3.6.3` | `envs/r3.6.3.yml` | Legacy R 3.6.3 runtime for PEER hidden-factor estimation |
-| conda env `imlatools` | `envs/imlatools.yml` | Python 3.10 runtime for MetaXcan / S-PrediXcan and `bcftools` |
-| Bundled binaries & libraries | `tools/` | Pre-built `METAL`, `MetaXcan`, `ENIGMA` (`tools/R_libs/R4.4.3`), and `PEER` (`tools/R_libs/r3.6.3`) loaded automatically by `medicell.py` |
-| Reference databases | `data/ref/` | Extracted from `medicell-ref-data.tar.gz` into `MediCell/data/` (`data/ref/lincs/...` for `medicell.py lincs`) |
+| ENIGMA 0.1.5 | `R4.4.3` | Public [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA), pinned at `d84722d82019de54b1dc29828853d5eaac5a6d0d` |
+| PEER 1.0 | `r3.6.3` | Public [PMBio/peer](https://github.com/PMBio/peer), pinned at `40bc4b2cd92459ce42f44dfe279717436395f3f6`, compiled with this R |
+| Python / bcftools | `imlatools` | `envs/imlatools.yml`; bcftools >= 1.9 with `+fill-tags` AF support; no ENIGMA/PEER installation here |
+| METAL / MetaXcan | `tools/` or explicit CLI paths | Separate release assets; not rebuilt by `setup.sh` |
+| Reference databases | `data/ref/` | Separate reference archive |
+
+If you already created all three YAML environments, run
+`bash setup.sh --skip-env-create`. Use `--reinstall` to force a source rebuild;
+`--r-env`, `--peer-env`, and `--py-env` select alternative Conda names.
+The runtime no longer injects old `tools/R_libs/` copies, which may contain
+non-relocatable or incompatible compiled libraries. `--env-base` portable
+runtimes must already contain the packages in their own R libraries.
+Pipeline launches clear inherited `R_HOME`/`R_LIBS*` and disable user/site
+`.Renviron`/`.Rprofile` startup files, including R called inside Bash steps,
+so a different R installation cannot override the checked runtime. Install
+custom dependencies in the selected environment rather than relying on
+shell-level R library overrides or startup profiles.
+
+For a server without GitHub access, transfer the pinned source archives (or
+source directories, **not installed R package directories**) and run:
+
+```bash
+bash setup.sh --skip-env-create \
+    --enigma-src /path/to/ENIGMA-source.tar.gz \
+    --peer-src /path/to/peer-source.tar.gz
+```
+
+The Conda environments and their dependencies must already be available for
+an offline install. Sources are copied/extracted to a private temporary build
+directory; the supplied sources are not modified. Release bundles built by
+`make_bundle.sh` include this installer, not host-built ENIGMA/PEER libraries.
+
+3. Check package loading, actual APIs/native PEER fitting, and bcftools AF support:
+
+```bash
+bash setup.sh --check-only
+# Or check each R runtime directly, without activating the other R:
+conda run -n R4.4.3 Rscript --vanilla script/check_runtime.R enigma
+conda run -n r3.6.3 Rscript --vanilla script/check_runtime.R peer
+```
 
 ## Usage
 
@@ -61,7 +106,7 @@ conda env create -f envs/imlatools.yml
   - **Tissue-matched scRNA-seq reference** (`--enigma-ref`, cell-type-aggregated TPM) and **cell-type fractions** (`--cibersortx-frax`, externally estimated via [CIBERSORTx](https://cibersortx.stanford.edu/)).
   - **GWAS summary statistics** (`--gwas-manifest` or `--gwas-summary`) for the target trait/disease (e.g., from the [NHGRI-EBI GWAS Catalog](https://www.ebi.ac.uk/gwas/) or published studies).
 - **Public reference data (download & match genome build / GWAS ancestry):**
-  - **1000 Genomes Phase 3 VCFs & sample panel** (`--g1000-vcf-pattern`, `--g1000-samples` matched to GWAS ancestry): [1000 Genomes Phase 3 FTP/HTTPS release](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) (including per-chromosome VCFs and `integrated_call_samples_v3.20130502.ALL.panel`).
+  - **1000 Genomes Phase 3 VCFs & sample panel** (`--g1000-vcf-pattern`, `--g1000-panel`, `--ld-populations` matched to GWAS ancestry): [1000 Genomes Phase 3 FTP/HTTPS release](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) (including per-chromosome VCFs and `integrated_call_samples_v3.20130502.ALL.panel`).
   - **Gene annotations & ID mapping** (`--gene-annot`, `--gene-pos`): [GENCODE Human](https://www.gencodegenes.org/human/) ([GRCh37 Release 19](https://www.gencodegenes.org/human/release_19.html)) or Ensembl archive matching your assembly (`GRCh37` / `GRCh38`).
 
 #### Quick start
@@ -73,7 +118,7 @@ python3 medicell.py --output-dir run_out --cell-type-twas \
     --cores 4 \
     --cell-types B,CD4T,CD8T,NK,Mono,DC \
     --peer-nk 2 --peer-keep 2 \
-    --training-population POP --gwas-population POP \
+    --training-population EUR --gwas-population EUR_EAS \
     --bulk-tpm           path/to/bulk_TPM.txt \
     --enigma-ref         path/to/sc_reference_TPM.matrx \
     --cibersortx-frax    path/to/CIBERSORTx_fractions.txt \
@@ -82,9 +127,10 @@ python3 medicell.py --output-dir run_out --cell-type-twas \
     --genotype-pattern   path/to/genotype.chr{chr}.txt \
     --gene-annot         path/to/gene_annot.parsed.txt \
     --snp-annot-file     path/to/snp_annotation.txt \
-    --gwas-manifest      path/to/gwas_manifest.tsv \
+    --gwas-manifest      path/to/gwas_manifest.tsv --gwas-id TRAIT \
     --g1000-vcf-pattern  path/to/1000G/ALL.chr{chr}.phase3...genotypes.vcf.gz \
-    --g1000-samples      path/to/POP_samples.txt \
+    --g1000-panel        path/to/1000G/integrated_call_samples_v3.20130502.ALL.panel \
+    --ld-populations     EUR,EAS \
     --gene-pos           path/to/gene_pos_grch37.82.csv
 ```
 
@@ -127,9 +173,9 @@ Canonical step names:
 | `alignGWAS` | `--snp-annot-file`, `--gwas-manifest`, `--gwas-id` |
 | `metaGWAS` *(optional)* | (multi-study meta; skipped with `--skip-gwas-meta` or `--gwas-summary`) |
 | `filterGWAS` *(optional)* | (post-meta QC; skipped with `--skip-gwas-meta` or `--gwas-summary`) |
-| `extractLD` | `--snp-annot-pattern`; also `--g1000-vcf-pattern`, `--g1000-samples` unless `--ld-dosage-dir` |
-| `buildLD` | (uses `buildDB` + `extractLD` output) |
-| `runTWAS` | (uses `buildDB` + `buildLD` + `filterGWAS` / `--gwas-summary`) |
+| `extractLD` | `--snp-annot-pattern` and an LD label; fresh extraction also requires `--g1000-vcf-pattern` plus either panel/populations or a custom sample list (below) |
+| `buildLD` | LD label matching `extractLD` (e.g. `--ld-panel-id EUR_EAS`); uses `buildDB` + `extractLD` output |
+| `runTWAS` | LD label matching `buildLD`; uses `buildDB` + `buildLD` + `filterGWAS` / `--gwas-summary` |
 | `summarizeTWAS` | `--gene-pos` |
 
 Other steps use upstream results and need no additional original data
@@ -183,6 +229,65 @@ or `--gene-annot-format legacy-name-is-id`, respectively. Use separate output
 directories for separate cohorts. `--ld-panel-id` names the LD panel independently
 of the training population.
 
+#### LD population selection and reuse
+
+There is **no default LD ancestry**. Select the samples explicitly using the
+standard 1000 Genomes panel (`sample`, `pop`, `super_pop` columns):
+
+```bash
+python3 medicell.py --extractLD --output-dir run_out --cell-types B,CD4T \
+    --chromosomes 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
+    --g1000-vcf-pattern 'path/to/1000G/chr{chr}.vcf.gz' \
+    --g1000-panel path/to/integrated_call_samples_v3.20130502.ALL.panel \
+    --ld-populations EUR,EAS
+```
+
+`EUR,EAS` selects the union of both superpopulations. Subpopulations such as
+`CEU,GBR` also work, as does a mixture such as `EUR,CEU` (samples are included
+once). Codes are case-insensitive; the generated list preserves panel row
+order. Unknown/unrepresented codes, malformed panels, fewer than two samples,
+or any selected sample missing from a VCF cause an error rather than silently
+changing the population. AF is computed on the input VCF **before** sample
+subsetting, preserving the original pipeline semantics.
+
+Alternatively, supply a custom one-ID-per-line list:
+
+```bash
+python3 medicell.py --extractLD --output-dir run_out --cell-types B,CD4T \
+    --chromosomes 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
+    --g1000-vcf-pattern 'path/to/1000G/chr{chr}.vcf.gz' \
+    --g1000-samples path/to/custom_samples.txt --ld-panel-id CUSTOM
+```
+
+These two sample-selection modes are mutually exclusive. `--ld-panel-id` is
+only an output label, not a population filter. Label precedence is an explicit
+`--ld-panel-id`, then selected populations joined by `_` (`EUR,EAS` ->
+`EUR_EAS`), then an explicit/recovered `--gwas-population` label. The latter is
+metadata only and never selects VCF samples. LD steps fail if no label can be
+resolved. Reuse the **same label** in later invocations:
+
+```bash
+python3 medicell.py --buildLD --output-dir run_out --cell-types B,CD4T \
+    --chromosomes 10 --ld-panel-id EUR_EAS
+```
+
+Pre-extracted dosage files cannot be population-filtered because they do not
+carry sample identities. They must already contain the intended samples:
+
+```bash
+python3 medicell.py --extractLD --output-dir run_out --cell-types B,CD4T \
+    --chromosomes 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
+    --ld-dosage-dir path/to/already_subset_dosages --ld-panel-id EUR_EAS
+```
+
+This last mode aligns existing `chr10_EUR_EAS.txt.gz` dosages; it does not
+extract a new subset. Do not combine it with `--ld-populations`/`--g1000-panel`.
+Legacy combinations with `--g1000-samples` warn that the list is not applied.
+Fresh extraction writes `chr{chr}_{panel}.samples.txt` and per-chromosome
+metadata recording selection mode/source, populations, sample count, and
+sample-list SHA-256. Re-extraction under an existing label rejects a different
+or unverifiable sample list; use another label/directory instead.
+
 #### Parameters
 
 `--cell-types` and `--output-dir` are always required. Data inputs are required
@@ -204,7 +309,9 @@ according to the selected steps above; tuning options retain their defaults:
 | `--gene-annot` | gene annotation (TSS-collapsed `start == end`, or with `strand`/`tss` column to resolve TSS) |
 | `--snp-annot-file` | single-file genotype panel SNP annotation (for GWAS align) |
 | `--g1000-vcf-pattern` | 1000 Genomes Phase 3 VCF pattern, with `{chr}` placeholder |
-| `--g1000-samples` | 1000G sample list **matching the GWAS ancestry** (e.g., use 1000G EUR samples for a EUR GWAS, or matched EUR+EAS samples for trans-ancestry EUR+EAS meta-GWAS) |
+| `--g1000-panel` | Standard 1000G sample/pop/super_pop panel; required with `--ld-populations` |
+| `--ld-populations` | Comma-separated superpopulations/subpopulations, e.g. `EUR,EAS` or `CEU,GBR`; no default |
+| `--g1000-samples` | Explicit custom sample list matching the desired LD ancestry; alternative to panel/population selection |
 | `--gene-pos` | gene position annotation CSV (GRCh37, with gene_id/gene_name columns) |
 
 Input contracts:
@@ -216,8 +323,8 @@ Input contracts:
 | `--gene-annot-format` | `standard` (default) or explicitly selected `legacy-name-is-id` |
 | `--genome-build` | `GRCh37` (default) or `GRCh38`; declared for this cohort's coordinates, no liftover is performed |
 | `--training-population` | optional population label stored with the trained models (default `unspecified`) |
-| `--gwas-population` | GWAS ancestry label (e.g. `EUR`, `EAS`, `EUR_EAS`); sets default `--ld-panel-id` when omitted |
-| `--ld-panel-id` | LD panel id matched to GWAS ancestry (defaults to `--gwas-population` if set, else `EUR_EAS`) |
+| `--gwas-population` | GWAS ancestry metadata; fallback LD label only when no explicit panel label/populations are supplied; never filters samples |
+| `--ld-panel-id` | LD output label; explicit label > selected populations joined by `_` > explicit/recovered `--gwas-population`; no ancestry default |
 | `--twas-model-set` | `filtered-signif` (default; gene-level filter `R^2 > 0.01` & CV `p < 0.05`) or `unfiltered` for `runTWAS`; `buildDB` always retains `unfiltered` DB for `buildLD` |
 | `--maf` | MAF threshold for `trainModel` genotypes in `[0, 0.5]` (default `0.01`; manuscript used `0.05`) |
 | `--maf-policy` | `filter` (drop variants `< --maf`) or `verify` (fail if input genotype violates `--maf`) |

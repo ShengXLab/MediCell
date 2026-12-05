@@ -1,3 +1,4 @@
+# ENIGMA itself is installed from pinned source by bash setup.sh.
 name: R4.4.3
 channels:
   - https://conda.anaconda.org/conda-forge

@@ -15,14 +15,14 @@ DATA_TGZ="${OUT_DIR}/medicell-ref-data.tar.gz"
 for req in \
     "${REPO_DIR}/medicell.py" \
     "${REPO_DIR}/README.md" \
+    "${REPO_DIR}/setup.sh" \
+    "${REPO_DIR}/script/check_runtime.R" \
     "${REPO_DIR}/envs/R4.4.3.yml" \
     "${REPO_DIR}/envs/r3.6.3.yml" \
     "${REPO_DIR}/envs/imlatools.yml" \
     "${REPO_DIR}/tools/METAL/metal" \
     "${REPO_DIR}/tools/MetaXcan/software/SPrediXcan.py" \
     "${REPO_DIR}/tools/MetaXcan/software/M01_covariances_correlations.py" \
-    "${REPO_DIR}/tools/R_libs/R4.4.3/ENIGMA/DESCRIPTION" \
-    "${REPO_DIR}/tools/R_libs/r3.6.3/peer/libs/peer.so" \
     "${REPO_DIR}/data/ref/README.md" \
     "${REPO_DIR}/data/ref/lincs/LINCS_PRL_top250_human.gmt" \
     "${REPO_DIR}/data/ref/lincs/LINCS_PRL_top250.gmt" \
@@ -37,11 +37,11 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/medicell_release.XXXXXX")"
 trap 'rm -rf -- "${STAGE}"' EXIT
 PKG="${STAGE}/MediCell"
 
-mkdir -p "${PKG}/envs" "${PKG}/script" "${PKG}/tools/METAL" "${PKG}/tools/MetaXcan" "${PKG}/tools/R_libs" "${PKG}/data/ref"
+mkdir -p "${PKG}/envs" "${PKG}/script" "${PKG}/tools/METAL" "${PKG}/tools/MetaXcan" "${PKG}/data/ref"
 
 cp -a "${REPO_DIR}/medicell.py" "${PKG}/"
 chmod +x "${PKG}/medicell.py"
-cp -a "${REPO_DIR}/README.md" "${PKG}/"
+cp -a "${REPO_DIR}/README.md" "${REPO_DIR}/setup.sh" "${PKG}/"
 cp -a "${REPO_DIR}/envs/"*.yml "${PKG}/envs/"
 
 rsync -a \
@@ -60,8 +60,6 @@ rsync -a \
     --exclude '.gitignore' \
     "${REPO_DIR}/tools/MetaXcan/software/" "${PKG}/tools/MetaXcan/software/"
 
-cp -a "${REPO_DIR}/tools/R_libs/R4.4.3" "${PKG}/tools/R_libs/"
-cp -a "${REPO_DIR}/tools/R_libs/r3.6.3" "${PKG}/tools/R_libs/"
 
 cp -a "${REPO_DIR}/data/ref/README.md" "${PKG}/data/ref/"
 

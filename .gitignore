@@ -1,5 +1,6 @@
 # Source-only publication: keep local biological data, tools and results private.
-test/data/
+test/data/*
+!test/data/gwas_manifest.tsv
 test/results/
 test_run_out/
 run_out/
@@ -10,9 +11,17 @@ test/*.log
 !/data/ref/
 /data/ref/*
 !/data/ref/README.md
-release/
+release/*
+!release/README.md
+!release/SHA256SUMS
 tools/R_libs/
 Results/out/
 __pycache__/
 *.py[cod]
 Results/*.log
+
+# Retain harmless historical layout descriptors, not their data payloads.
+!/data/description
+!/data/db/
+/data/db/*
+!/data/db/temp

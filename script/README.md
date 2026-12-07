@@ -85,3 +85,40 @@ Invoked by `python3 medicell.py lincs` (or `python3 medicell.py --lincs`).
   Cached inputs without sidecars explicitly record unknown sample provenance.
 
 Pipeline subprocesses clear inherited `R_HOME`/`R_LIBS*` and disable user/site R startup files in both Conda and `--env-base` modes; this also applies to R invoked inside Bash steps.
+
+
+## Historical source layout
+
+The following original-main scripts are retained byte-for-byte for source
+layout preservation against commit `7ce7689`. They are not current `medicell.py`
+entrypoints. They retain historical machine paths, dependencies and, where
+applicable, population-specific assumptions. Use the current entrypoints and
+`setup.sh` above for the maintained runtime and explicit LD selection.
+
+- `M00_envs`
+- `M01_DataProcess_forENIGMA.R`
+- `M02_DataProcess_annot_fordb.R`
+- `M02_DataProcess_annot_fordb.sh`
+- `M03_ModelTraining_glom.R`
+- `M03_ModelTraining_pbmc.R`
+- `M03_ModelTraining_tub.R`
+- `M04_DataProcess_GWAS_align4METAL_kidney.R`
+- `M04_DataProcess_GWAS_align4METAL_pbmc.R`
+- `M04_DataProcess_GWAS_metal.sh`
+- `M04_DataProcess_GWAS_metal_kidney.sh`
+- `M05_DataProcess_covariance_forTWAS.sh`
+- `M05_LD_EUR_EAS.sh`
+- `M05_Makeld_kidney.sh`
+- `M05_Makeld_pbmc.sh`
+- `M06_Makedb_kidney.R`
+- `M06_Makedb_pbmc.R`
+
+No original biological payloads or private-history commits were imported with
+these source files.
+
+The original files `M02_DataProcess_annot_fordb.R`,
+`M02_DataProcess_annot_fordb.sh`, `M06_Makedb_kidney.R`, and
+`M06_Makedb_pbmc.R` contain notebook-style fences or section text and fail
+standalone R/Bash syntax parsing. They are preserved as historical source
+fragments, not certified runnable entrypoints. This does not change the
+maintained driver scripts listed above.

@@ -1,8 +1,10 @@
 # MediCell Reference Databases (`data/ref/`)
 
-This source-only repository includes no reference databases or reference
-release archive. Obtain the required LINCS reference assets separately through
-authorized sources and place them under `MediCell/data/ref/`.
+The Git checkout does not include reference database payloads. The original
+public LINCS archive is described in the [distribution asset index](../../release/README.md),
+including its SHA-256 checksum and historical packaging notes. Obtain it
+separately and place the contents under `MediCell/data/ref/`; private cohort
+inputs and trained models must not be added here.
 
 If an authorized `medicell-ref-data.tar.gz` archive was supplied separately,
 the expected extraction command is:

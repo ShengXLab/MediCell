@@ -23,16 +23,17 @@ optional downstream LINCS analysis.
 
 ## Source-only distribution
 
-This branch contains source code, environment definitions, test scripts, and
-documentation, including the workflow overview and diagram. Biological inputs
-and test fixtures, trained models, reference data, compiled tools, and
-portable/release archives are not included.
-Data files and historical cohort-selection examples are excluded from this
-branch's Git history as well. Obtain required inputs/assets separately through
-authorized channels; do not add private data to this repository.
+The Git checkout contains current pipeline code, retained historical scripts,
+environment definitions, verification scripts, and documentation. Private
+biological inputs, cohort-derived fixtures, and trained models are not included.
+The retained study manifest and historical data-directory description are
+configuration/documentation, not biological payloads.
 
-Any archive-installation commands below apply only to assets supplied
-separately. This repository does not publish or certify those archives.
+The original software and public LINCS reference archives are separate from
+ordinary Git files. See the [distribution asset index](release/README.md) for
+archive names, checksums, contents, and compatibility notes. Publishing this
+index does not itself upload GitHub Release attachments. Do not add private
+cohort data to the repository or its release assets.
 
 
 ## Installation
@@ -46,9 +47,11 @@ install ENIGMA or PEER**; run `setup.sh` as described below.
    archives were supplied separately, their expected extraction layout is:
 
 ```bash
-tar xzf medicell-software.tar.gz
-tar xzf medicell-ref-data.tar.gz -C MediCell/data
-cd MediCell
+# Run from the current MediCell checkout; obtain archives separately.
+(cd release && sha256sum -c SHA256SUMS)
+# Extract tools only: do not overwrite current code with the historical bundle.
+tar xzf release/medicell-software.tar.gz --strip-components=1 -C . MediCell/tools/METAL MediCell/tools/MetaXcan
+tar xzf release/medicell-ref-data.tar.gz -C data
 ```
 
 The reference archive belongs under `MediCell/data/`, producing `data/ref/lincs/`.

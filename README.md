@@ -12,9 +12,17 @@ perturbational signatures (`fgsea`) to prioritize candidate therapeutic
 perturbations per cell type.
 
 
-## Workflow
+## Source-only distribution
 
-![MediCell Analysis Workflow](docs/workflow.png)
+This branch contains source code, environment definitions, test scripts, and
+text documentation only. Biological inputs and test fixtures, trained models,
+reference data, binaries, and portable/release archives are not included.
+Data files and historical cohort-selection examples are excluded from this
+branch's Git history as well. Obtain required inputs/assets separately through
+authorized channels; do not add private data to this repository.
+
+Any archive-installation commands below apply only to assets supplied
+separately. This repository does not publish or certify those archives.
 
 
 ## Installation
@@ -23,8 +31,9 @@ Requirements: an `x86_64` Linux system with Conda. Use the scripts and YAMLs
 from the same checkout/version. Creating the YAML environments **alone does not
 install ENIGMA or PEER**; run `setup.sh` as described below.
 
-1. Unpack the release tool/reference assets (or supply your own METAL and
-   MetaXcan paths with `--metal-bin` and `--metaxcan-dir`):
+1. Provide separately obtained tool/reference assets (or supply your own METAL
+   and MetaXcan paths with `--metal-bin` and `--metaxcan-dir`). If authorized
+   archives were supplied separately, their expected extraction layout is:
 
 ```bash
 tar xzf medicell-software.tar.gz
@@ -532,14 +541,18 @@ Outputs are organized by stage under `<output-dir>/`:
 
 ## Testing
 
-The repository includes an end-to-end smoke test suite under `test/` built on a
-compact, de-identified chromosome 10 dataset (`test/data/`: 50 samples, 150
-genes, 197 SNPs, 2 GRCh37 GWAS studies, and 30 1000 Genomes EUR+EAS samples).
+The repository includes test scripts under `test/`, but does not distribute
+biological test data. The full smoke suite requires a separately provisioned,
+authorized chromosome 10 fixture under the ignored `test/data/` directory.
+Its expected layout is documented in `test/README.md`. The focused runtime/LD
+tests generate their own synthetic inputs and do not require that private
+fixture (installed runtimes and bcftools are still required).
 
 ### Running the full test suite
 
 Ensure the three conda environments (`R4.4.3`, `r3.6.3`, `imlatools`) and
-bundled `tools/` are available, then run from the repository root:
+separately provided `tools/` and authorized `test/data/` fixture are available,
+then run from the repository root:
 
 ```bash
 bash test/run_full.sh

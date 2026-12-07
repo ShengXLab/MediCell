@@ -1,10 +1,14 @@
 # MediCell End-to-End Test
 
-This directory contains a lightweight, de-identified chromosome 10 test dataset
-and automated verification scripts for the full MediCell workflow (`M01`–`M08`
-TWAS pipeline plus `L01`–`L03` LINCS therapeutic prioritization).
+This directory contains automated verification scripts for the full MediCell
+workflow (`M01`–`M08` TWAS plus `L01`–`L03` LINCS), not biological datasets.
+Real test fixtures and their historical Git versions are excluded from this
+source-only branch. Provision any authorized private chromosome 10 fixture
+locally under `test/data/`; that directory is ignored and must not be committed.
+The runtime/LD focused tests and standalone synthetic LINCS fixture do not
+require those private inputs, but do require their installed software runtimes.
 
-## Command
+## Full smoke command (private fixture required)
 
 ```bash
 bash test/run_full.sh
@@ -45,7 +49,7 @@ this has also occurred before the runtime/LD changes. Do not remove that guard
 to make a smoke test pass. Report the full-suite result separately from the
 focused tests and the 12-step TWAS check.
 
-## Staged chromosome 10 dataset (`test/data/`)
+## Expected private chromosome 10 fixture layout (not included)
 
 | Item | Summary |
 |---|---|

@@ -1,7 +1,11 @@
 # MediCell Reference Databases (`data/ref/`)
 
-Place external reference databases distributed in the `medicell-ref-data.tar.gz`
-release archive under this directory (`MediCell/data/ref/`):
+This source-only repository includes no reference databases or reference
+release archive. Obtain the required LINCS reference assets separately through
+authorized sources and place them under `MediCell/data/ref/`.
+
+If an authorized `medicell-ref-data.tar.gz` archive was supplied separately,
+the expected extraction command is:
 
 ```bash
 tar xzf medicell-ref-data.tar.gz -C /path/to/MediCell/data

@@ -1,13 +1,16 @@
-# large test data and results are populated locally, not versioned
+# Source-only publication: keep local biological data, tools and results private.
+test/data/
+docs/workflow.png
 test/results/
 test_run_out/
 run_out/
 tools/
 test/attempts/
 test/*.log
-data/lincs/*.gmt
-data/ref/*
-!data/ref/README.md
+/data/*
+!/data/ref/
+/data/ref/*
+!/data/ref/README.md
 release/
 tools/R_libs/
 Results/out/

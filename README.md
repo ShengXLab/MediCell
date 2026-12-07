@@ -12,11 +12,21 @@ perturbational signatures (`fgsea`) to prioritize candidate therapeutic
 perturbations per cell type.
 
 
+## Workflow
+
+See the [analysis workflow overview](workflow) for the seven-stage cell-type
+TWAS workflow and its current driver-step names. The diagram also shows the
+optional downstream LINCS analysis.
+
+![MediCell analysis workflow](docs/workflow.png)
+
+
 ## Source-only distribution
 
 This branch contains source code, environment definitions, test scripts, and
-text documentation only. Biological inputs and test fixtures, trained models,
-reference data, binaries, and portable/release archives are not included.
+documentation, including the workflow overview and diagram. Biological inputs
+and test fixtures, trained models, reference data, compiled tools, and
+portable/release archives are not included.
 Data files and historical cohort-selection examples are excluded from this
 branch's Git history as well. Obtain required inputs/assets separately through
 authorized channels; do not add private data to this repository.

@@ -1,6 +1,5 @@
 # Source-only publication: keep local biological data, tools and results private.
 test/data/
-docs/workflow.png
 test/results/
 test_run_out/
 run_out/

@@ -22,6 +22,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,7 +160,7 @@ def make_conda_runner(env_base):
     def conda_run(env_name, cmd, env):
         # Match the installer checks, including R launched inside Bash steps.
         env = env.copy()
-        for key in ("R_HOME", "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE"):
+        for key in ("R_HOME", "R_LIBS", "R_LIBS_USER", "R_LIBS_SITE", "LD_LIBRARY_PATH"):
             env.pop(key, None)
         for key in ("R_ENVIRON", "R_ENVIRON_USER", "R_PROFILE", "R_PROFILE_USER"):
             env[key] = os.devnull
@@ -201,13 +202,43 @@ def blas_env(threads):
     return {"OMP_NUM_THREADS": t, "OPENBLAS_NUM_THREADS": t, "MKL_NUM_THREADS": t}
 
 
+def conda_env_roots(env_base=""):
+    """Return deduplicated candidate directories holding named Conda environments."""
+    roots = []
+    if env_base:
+        roots.append(env_base)
+    for var in ("CONDA_ENVS_DIRS", "CONDA_ENVS_PATH"):
+        raw = os.environ.get(var, "")
+        if raw:
+            roots.extend(p for p in raw.split(os.pathsep) if p)
+    roots.append(os.path.join(os.path.expanduser("~"), ".conda", "envs"))
+    exe = shutil.which(conda_exe()) or conda_exe()
+    if os.path.sep in exe:
+        roots.append(os.path.join(os.path.dirname(os.path.realpath(exe)), "..", "envs"))
+    roots.append(os.path.join(os.path.expanduser("~"), "miniforge3", "envs"))
+    seen = []
+    for root in roots:
+        norm = os.path.abspath(os.path.expanduser(root))
+        if norm not in seen:
+            seen.append(norm)
+    return seen
+
+
+def validate_env_base(env_base, env_names):
+    """Verify each required runtime bin directory exists when --env-base is set."""
+    if not env_base:
+        return
+    for req_env in env_names:
+        bindir = os.path.join(env_base, req_env, "bin")
+        if not os.path.isdir(bindir):
+            sys.exit(f"--env-base runtime not found for {req_env}: {bindir}")
+
+
 def resolve_lincs_env(env_base, requested):
     """Pick an R environment with fgsea installed unless explicitly provided."""
     if requested:
         return requested
-    roots = [env_base] if env_base else []
-    roots.append(os.path.join(os.path.dirname(conda_exe()), "..", "envs"))
-    roots.append(os.path.join(os.path.expanduser("~"), "miniforge3", "envs"))
+    roots = [env_base] if env_base else conda_env_roots()
     for root in roots:
         for env_name in ("R4.4.3", "r_4.6.1"):
             if os.path.isdir(os.path.join(root, env_name, "lib", "R", "library", "fgsea")):
@@ -855,6 +886,7 @@ def run_lincs_mode(argv):
     args = parse_lincs_args(argv)
     env_base = abspath_opt(args.env_base)
     lincs_env = resolve_lincs_env(env_base, args.lincs_env)
+    validate_env_base(env_base, [lincs_env])
     conda_run = make_conda_runner(env_base)
 
     out = os.path.abspath(args.output_dir)
@@ -1013,6 +1045,21 @@ def run_twas_mode(argv):
     env_base = abspath_opt(args.env_base)
     if env_base and args.metal_bin == os.path.join(REPO, "tools", "METAL", "metal"):
         args.metal_bin = os.path.join(env_base, "r3.6.3", "bin", "metal")
+    step_envs = {
+        "inferExp": args.r_env,
+        "normExp": args.peer_env,
+        "peerCov": args.peer_env,
+        "trainModel": args.r_env,
+        "buildDB": args.r_env,
+        "alignGWAS": args.r_env,
+        "metaGWAS": args.py_env,
+        "filterGWAS": args.r_env,
+        "extractLD": args.py_env,
+        "buildLD": args.py_env,
+        "runTWAS": args.py_env,
+        "summarizeTWAS": args.r_env,
+    }
+    validate_env_base(env_base, dict.fromkeys(step_envs[s] for s in args.steps))
     conda_run = make_conda_runner(env_base)
 
     if args.step_aliases:
@@ -1052,28 +1099,28 @@ def run_twas_mode(argv):
     save_gwas = lambda: record_twas_gwas_mode(args, dirs["gwas"])
 
     step_plan = {
-        "inferExp": (args.r_env, {"MC_OUT_DIR": dirs["m01"], **multi_blas}, None),
-        "normExp": (args.peer_env, {"MC_ENIGMA_RDATA": enigma_rdata, "MC_EXP_DIR": dirs["exp"], **single_blas}, None),
-        "peerCov": (args.peer_env, {"MC_EXP_DIR": dirs["exp"], "MC_COV_DIR": dirs["cov"], **single_blas}, None),
-        "buildDB": (args.r_env, {
+        "inferExp": (step_envs["inferExp"], {"MC_OUT_DIR": dirs["m01"], **multi_blas}, None),
+        "normExp": (step_envs["normExp"], {"MC_ENIGMA_RDATA": enigma_rdata, "MC_EXP_DIR": dirs["exp"], **single_blas}, None),
+        "peerCov": (step_envs["peerCov"], {"MC_EXP_DIR": dirs["exp"], "MC_COV_DIR": dirs["cov"], **single_blas}, None),
+        "buildDB": (step_envs["buildDB"], {
             "MC_M03_SUMMARY_DIR": os.path.join(dirs["m03"], "summary"),
             "MC_M03_WEIGHTS_DIR": os.path.join(dirs["m03"], "weights"),
             "MC_DB_DIR": dirs["db"],
             "MC_CHROMS": base["MC_CHROMS_CSV"],
             **single_blas,
         }, None),
-        "alignGWAS": (args.r_env, {}, save_gwas),
-        "metaGWAS": (args.r_env, {"MC_GWAS_OUT": dirs["gwas"], "MC_METAL_TBL": args.metal_tbl}, save_gwas),
-        "filterGWAS": (args.r_env, {
+        "alignGWAS": (step_envs["alignGWAS"], {}, save_gwas),
+        "metaGWAS": (step_envs["metaGWAS"], {"MC_GWAS_OUT": dirs["gwas"], "MC_METAL_TBL": args.metal_tbl}, save_gwas),
+        "filterGWAS": (step_envs["filterGWAS"], {
             "MC_METAL_TBL": args.metal_tbl, "MC_GWAS_OUT": dirs["gwas"], "MC_GWAS_FILT": args.gwas_filt,
         }, save_gwas),
-        "extractLD": (args.py_env, {"MC_LD_DOSAGE_DIR": dirs["ld_dosage"], "MC_LD_COV_DIR": dirs["ld_cov"], **single_blas}, None),
-        "buildLD": (args.py_env, {"MC_DB_DIR": dirs["db"], "MC_LD_COV_DIR": dirs["ld_cov"], **single_blas}, None),
-        "runTWAS": (args.py_env, {
+        "extractLD": (step_envs["extractLD"], {"MC_LD_DOSAGE_DIR": dirs["ld_dosage"], "MC_LD_COV_DIR": dirs["ld_cov"], **single_blas}, None),
+        "buildLD": (step_envs["buildLD"], {"MC_DB_DIR": dirs["db"], "MC_LD_COV_DIR": dirs["ld_cov"], **single_blas}, None),
+        "runTWAS": (step_envs["runTWAS"], {
             "MC_DB_DIR": dirs["db"], "MC_LD_COV_DIR": dirs["ld_cov"],
             "MC_GWAS_FILT": args.gwas_filt, "MC_TWAS_OUT": dirs["twas"], **single_blas,
         }, None),
-        "summarizeTWAS": (args.r_env, {
+        "summarizeTWAS": (step_envs["summarizeTWAS"], {
             "MC_TWAS_DIR": dirs["twas"], "MC_SUMMARY_OUT": dirs["summary"],
             "MC_GWAS_ID": args.gwas_id, **single_blas,
         }, None),
@@ -1087,7 +1134,7 @@ def run_twas_mode(argv):
                 workers,
                 jobs,
                 lambda job: conda_run(
-                    args.r_env,
+                    step_envs["trainModel"],
                     twas_cmd("trainModel", job[0], job[1]),
                     mc(
                         MC_COV_FILE=os.path.join(dirs["cov"], f"{job[0]}_covariates.txt"),

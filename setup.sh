@@ -57,7 +57,7 @@ command -v "$CONDA" >/dev/null || die 'Conda executable not found; set CONDA_EXE
 # Do not inherit a library compiled for the R version active in the parent shell.
 run_in() {
     local name="$1"; shift
-    env -u R_HOME -u R_LIBS -u R_LIBS_USER -u R_LIBS_SITE \
+    env -u R_HOME -u R_LIBS -u R_LIBS_USER -u R_LIBS_SITE -u LD_LIBRARY_PATH \
         "$CONDA" run -n "$name" --no-capture-output "$@"
 }
 check_r() { run_in "$1" Rscript --vanilla "$ROOT/script/check_runtime.R" "$2"; }
@@ -87,7 +87,7 @@ if [[ "$SKIP_CREATE" != 1 ]]; then
         if run_in "${names[$i]}" true >/dev/null 2>&1; then
             echo "Using existing environment: ${names[$i]} (not recreated or updated)"
         else
-            "$CONDA" env create -n "${names[$i]}" -f "$ROOT/envs/${files[$i]}.yml"
+            env -u LD_LIBRARY_PATH "$CONDA" env create -n "${names[$i]}" -f "$ROOT/envs/${files[$i]}.yml"
         fi
     done
 fi
@@ -96,6 +96,8 @@ run_in "$PY_ENV" python -I -c 'import tarfile'
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/medicell-setup.XXXXXX")"
 trap 'rm -rf -- "$WORK"' EXIT
 prepare_source() {
+    # Bash 4.2 drops set -e inside command substitutions; enforce strict checks here.
+    set -euo pipefail
     local role="$1" source="$2" repo="$3" revision="$4"
     local dest="$WORK/$role"
     mkdir -p "$dest"
@@ -105,9 +107,28 @@ prepare_source() {
         return
     fi
     if [[ -z "$source" ]]; then
+        local url="https://codeload.github.com/$repo/tar.gz/$revision"
+        local part="$WORK/$role.tar.gz.part"
+        local attempt=0
         source="$WORK/$role.tar.gz"
-        curl --fail --location --retry 2 --connect-timeout 20 --max-time 900 \
-            "https://codeload.github.com/$repo/tar.gz/$revision" --output "$source" >&2
+        for attempt in 1 2 3; do
+            rm -f -- "$part" "$source"
+            if env -u LD_LIBRARY_PATH curl --fail --location --retry 2 --connect-timeout 20 --max-time 900 \
+                "$url" --output "$part" >&2 &&
+                run_in "$PY_ENV" python -I -c 'import gzip, sys
+with gzip.open(sys.argv[1], "rb") as gz:
+    while gz.read(1024 * 1024):
+        pass' "$part" >&2; then
+                mv -f -- "$part" "$source"
+                break
+            fi
+            rm -f -- "$part" "$source"
+            echo "setup: download attempt $attempt/3 failed for $url" >&2
+            if ((attempt < 3)); then
+                sleep 1
+            fi
+        done
+        [[ -f "$source" ]] || die "Failed to download valid source archive: $url"
     fi
     [[ -f "$source" ]] || die "Source does not exist: $source"
     run_in "$PY_ENV" python -I - "$source" "$dest" <<'PY'
@@ -156,7 +177,7 @@ else
         test -x "$CONDA_PREFIX/bin/cmake" && test -x "$CONDA_PREFIX/bin/swig" &&
         test -x "$CONDA_PREFIX/bin/make" && test -x "$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-c++" &&
         cmake --version | head -1 | grep -q "version 3\."'; then
-        "$CONDA" install -y -n "$PEER_ENV" -c https://conda.anaconda.org/conda-forge \
+        env -u LD_LIBRARY_PATH "$CONDA" install -y -n "$PEER_ENV" -c https://conda.anaconda.org/conda-forge \
             r-base=3.6.3 'cmake>=3.16,<4' 'swig>=4,<4.3' make \
             gcc_linux-64=9 gxx_linux-64=9 gfortran_linux-64=9 zlib
     fi

@@ -10,7 +10,7 @@ sed "s|test/data/|$ROOT/test/data/|g" test/data/gwas_manifest.tsv > "$OUT/gwas_m
 SECONDS=0
 python3 -u medicell.py --cell-type-twas --output-dir "$OUT" \
     --cores 1 --training-cores 1 \
-    --cell-types CD4T,B --chromosomes 10 --alpha 0.1 \
+    --cell-type CD4T,B --chromosome 10 --alpha 0.1 \
     --peer-nk 2 --peer-keep 2 --cov-layout samples \
     --sample-id-policy exact --gene-annot-format standard \
     --training-population EUR --twas-model-set unfiltered \
@@ -25,7 +25,7 @@ python3 -u medicell.py --cell-type-twas --output-dir "$OUT" \
     --snp-annot-file test/data/gwas_panel.tsv \
     --gwas-manifest "$OUT/gwas_manifest.tsv" --gwas-id SLE \
     --g1000-vcf-pattern 'test/data/reference.chr{chr}.vcf.gz' \
-    --g1000-samples test/data/ld_samples.txt --ld-panel-id MINI_EUR_EAS \
+    --g1000-sample-list test/data/ld_samples.txt --ld-panel-id MINI_EUR_EAS \
     --gene-pos test/data/gene_names.csv 2>&1 | tee "$OUT/run.log"
 python3 test/check_results.py "$OUT"
 bash test/run_lincs.sh "$OUT" 2>&1 | tee "$OUT/lincs.log"

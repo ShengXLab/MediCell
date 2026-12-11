@@ -1,22 +1,31 @@
 # MediCell
 
-MediCell is an integrative TWAS framework that combines single-cell reference
-profiles with bulk transcriptomic and genotype data to identify
-cell-type-dependent genetic effects. It deconvolves bulk RNA-seq into
-cell-type-resolved expression via CIBERSORTx + ENIGMA, trains
-cell-type-specific genetically regulated expression (GReX) models with
-elastic-net, and performs S-PrediXcan association against GWAS summary
-statistics. For downstream therapeutic discovery, `medicell.py lincs` integrates
-cell-type TWAS associations and expression profiles with LINCS L1000
-perturbational signatures (`fgsea`) to prioritize candidate therapeutic
-perturbations per cell type.
+MediCell is an integrative framework that combines single-cell reference
+profiles with bulk transcriptomic and genotype data to map cell-type-dependent
+genetic effects. It has two modules:
+
+1. **Cell-type-resolved TWAS.** Bulk RNA-seq is deconvolved into cell-type
+   expression with CIBERSORTx and ENIGMA [1, 2]. Cell-type-specific genetically
+   regulated expression (GReX) models are then trained with elastic net [4] and
+   tested for association with GWAS summary statistics using S-PrediXcan [5].
+2. **Cell-type-resolved perturbagen prioritization.** A scoring algorithm
+   developed for MediCell (`medicell.py lincs`) identifies the cell types in
+   which pharmacological or genetic perturbations are most likely to act on a
+   trait. LINCS L1000 [8] perturbagen signatures are first tested for
+   enrichment among the TWAS genes with `fgsea` [10]. For the leading-edge genes
+   of each enriched perturbagen, the TWAS association strength is then
+   weighted by how specifically each gene is expressed in a cell type. Summing
+   over the leading-edge genes gives a perturbagen × cell-type score matrix.
+
+Numbers in square brackets refer to the [References](#references).
 
 
 ## Workflow
 
 See the [analysis workflow overview](workflow) for the seven-stage cell-type
 TWAS workflow and its current driver-step names. The diagram also shows the
-optional downstream LINCS analysis.
+optional second module, which scores LINCS perturbagens in each cell type with
+the MediCell scoring algorithm (see [Section 2](#2-cell-type-resolved-perturbagen-prioritization)).
 
 ![MediCell analysis workflow](docs/workflow.png)
 
@@ -65,21 +74,26 @@ A Git checkout does not include the ignored `tools/` binaries or reference data.
 bash setup.sh
 ```
 
-The installer creates missing environments, reuses existing ones without
-recreating them, installs missing/broken packages into the selected R's own
-`.Library`, and fails if a functional check fails. It does not install either
-R package into the Python environment and does not reuse an R 3.4.3 binary.
-The PEER YAML includes CMake 3, SWIG, make, and a GCC 9 toolchain for its native
-bindings. Existing PEER environments missing that toolchain are repaired when
-PEER needs building. Other missing dependencies in an existing environment
-should be resolved against its YAML before retrying.
+The installer creates any missing environments and reuses existing ones
+without recreating them. Each R package is built from source into the library
+of its own environment (`.Library`): ENIGMA into `R4.4.3` and PEER into
+`r3.6.3`. Neither package is installed into the Python environment
+(`imlatools`), and pre-built R libraries or R 3.4.3 binaries from older release
+bundles are not used. The installer stops with an error if a functional check
+fails.
+
+PEER's native code is compiled with CMake 3, SWIG, make and GCC 9, which are
+listed in the `r3.6.3` YAML. If an existing `r3.6.3` environment lacks these
+tools, `setup.sh` installs them before building PEER. For any other missing
+dependency in an existing environment, compare it with its YAML and install the
+missing packages before retrying.
 
 | Component | Runtime | Installation |
 |---|---|---|
-| ENIGMA 0.1.5 | `R4.4.3` | Public [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA), pinned at `d84722d82019de54b1dc29828853d5eaac5a6d0d` |
-| PEER 1.0 | `r3.6.3` | Public [PMBio/peer](https://github.com/PMBio/peer), pinned at `40bc4b2cd92459ce42f44dfe279717436395f3f6`, compiled with this R |
+| ENIGMA 0.1.5 [2] | `R4.4.3` | Public [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA), pinned at `d84722d82019de54b1dc29828853d5eaac5a6d0d` |
+| PEER 1.0 [3] | `r3.6.3` | Public [PMBio/peer](https://github.com/PMBio/peer), pinned at `40bc4b2cd92459ce42f44dfe279717436395f3f6`, compiled with this R |
 | Python / bcftools | `imlatools` | `envs/imlatools.yml`; bcftools >= 1.9 with `+fill-tags` AF support; no ENIGMA/PEER installation here |
-| METAL / MetaXcan | `tools/` or explicit CLI paths | Separate release assets; not rebuilt by `setup.sh` |
+| METAL [6] / MetaXcan [5] | `tools/` or explicit CLI paths | Separate release assets; not rebuilt by `setup.sh` |
 | Reference databases | `data/ref/` | Separate reference archive |
 
 If you already created all three YAML environments, run
@@ -88,11 +102,13 @@ If you already created all three YAML environments, run
 The runtime no longer injects old `tools/R_libs/` copies, which may contain
 non-relocatable or incompatible compiled libraries. `--env-base` portable
 runtimes must already contain the packages in their own R libraries.
-Pipeline launches clear inherited `R_HOME`/`R_LIBS*` and disable user/site
-`.Renviron`/`.Rprofile` startup files, including R called inside Bash steps,
-so a different R installation cannot override the checked runtime. Install
-custom dependencies in the selected environment rather than relying on
-shell-level R library overrides or startup profiles.
+The pipeline always runs the R of the selected Conda environment. When it
+starts an R step, it unsets any inherited `R_HOME` and `R_LIBS*` variables and
+skips the user- and site-level `.Renviron` and `.Rprofile` files. This also
+applies to R called from inside Bash steps. A different R installation on the
+machine therefore cannot change the runtime that `setup.sh` checked. Install
+any additional R packages into the selected Conda environment instead of using
+`R_LIBS` or startup profiles.
 
 For a server without GitHub access, transfer the pinned source archives (or
 source directories, **not installed R package directories**) and run:
@@ -103,8 +119,10 @@ bash setup.sh --skip-env-create \
     --peer-src /path/to/peer-source.tar.gz
 ```
 
-The Conda environments and their dependencies must already be available for
-an offline install. Sources are copied/extracted to a private temporary build
+Offline mode only replaces the source downloads. `setup.sh` cannot download
+Conda packages without network access, so the three Conda environments must
+already exist with all of their dependencies, including the PEER build tools
+listed above. Sources are copied/extracted to a private temporary build
 directory; the supplied sources are not modified. Release bundles built by
 `make_bundle.sh` include this installer, not host-built ENIGMA/PEER libraries.
 
@@ -128,7 +146,7 @@ conda run -n r3.6.3 Rscript --vanilla script/check_runtime.R peer
   - **Tissue-matched scRNA-seq reference** (`--enigma-ref`, cell-type-aggregated TPM) and **cell-type fractions** (`--cibersortx-frax`, externally estimated via [CIBERSORTx](https://cibersortx.stanford.edu/)).
   - **GWAS summary statistics** (`--gwas-manifest` or `--gwas-summary`) for the target trait/disease (e.g., from the [NHGRI-EBI GWAS Catalog](https://www.ebi.ac.uk/gwas/) or published studies).
 - **Public reference data (download & match genome build / GWAS ancestry):**
-  - **1000 Genomes Phase 3 VCFs & sample panel** (`--g1000-vcf-pattern`, `--g1000-panel`, `--ld-populations` matched to GWAS ancestry): [1000 Genomes Phase 3 FTP/HTTPS release](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) (including per-chromosome VCFs and `integrated_call_samples_v3.20130502.ALL.panel`).
+  - **1000 Genomes Phase 3 VCFs & sample panel** (`--g1000-vcf-pattern`, `--g1000-panel`, `--ld-population` matched to GWAS ancestry): [1000 Genomes Phase 3 FTP/HTTPS release](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) (including per-chromosome VCFs and `integrated_call_samples_v3.20130502.ALL.panel`).
   - **Gene annotations & ID mapping** (`--gene-annot`, `--gene-pos`): [GENCODE Human](https://www.gencodegenes.org/human/) ([GRCh37 Release 19](https://www.gencodegenes.org/human/release_19.html)) or Ensembl archive matching your assembly (`GRCh37` / `GRCh38`).
 
 #### Quick start
@@ -138,7 +156,7 @@ Run the full cell-type TWAS pipeline end-to-end:
 ```bash
 python3 medicell.py --output-dir run_out --cell-type-twas \
     --cores 4 \
-    --cell-types B,CD4T,CD8T,NK,Mono,DC \
+    --cell-type B,CD4T,CD8T,NK,Mono,DC \
     --peer-nk 2 --peer-keep 2 \
     --training-population EUR --gwas-population EUR_EAS \
     --bulk-tpm           path/to/bulk_TPM.txt \
@@ -152,7 +170,7 @@ python3 medicell.py --output-dir run_out --cell-type-twas \
     --gwas-manifest      path/to/gwas_manifest.tsv --gwas-id TRAIT \
     --g1000-vcf-pattern  path/to/1000G/ALL.chr{chr}.phase3...genotypes.vcf.gz \
     --g1000-panel        path/to/1000G/integrated_call_samples_v3.20130502.ALL.panel \
-    --ld-populations     EUR,EAS \
+    --ld-population     EUR,EAS \
     --gene-pos           path/to/gene_pos_grch37.82.csv
 ```
 
@@ -161,24 +179,24 @@ python3 medicell.py --output-dir run_out --cell-type-twas \
 Use `--cell-type-twas` to run cell-type TWAS (or omit step selectors). To run a
 single step or a subset, use the descriptive step flags (`--inferExp`,
 `--summarizeTWAS`, etc.), positional subcommand (`medicell.py inferExp ...`),
-or `--steps`:
+or `--step`:
 
 ```bash
 # Run only ENIGMA expression inference
-python3 medicell.py --inferExp --output-dir run_out --cell-types B,CD4T \
+python3 medicell.py --inferExp --output-dir run_out --cell-type B,CD4T \
     --bulk-tpm path/to/bulk_TPM.txt --enigma-ref path/to/sc_reference_TPM.matrx \
     --cibersortx-frax path/to/CIBERSORTx_fractions.txt
 
 # Run only the TWAS summary step, using existing TWAS results in run_out
-python3 medicell.py --summarizeTWAS --output-dir run_out --cell-types B \
+python3 medicell.py --summarizeTWAS --output-dir run_out --cell-type B \
     --gene-pos path/to/gene_pos_grch37.82.csv
 
-# Combine multiple step flags (or use --steps normExp,peerCov)
-python3 medicell.py --normExp --peerCov --output-dir run_out --cell-types B \
+# Combine multiple step flags (or use --step normExp,peerCov)
+python3 medicell.py --normExp --peerCov --output-dir run_out --cell-type B \
     --peer-nk 2 --peer-keep 2 --covariates path/to/covariates.txt
 ```
 
-`--cell-type-twas`, `--steps`, and `--<step>` flags are mutually exclusive (combining
+`--cell-type-twas`, `--step`, and `--<step>` flags are mutually exclusive (combining
 multiple `--<step>` flags is supported). Selected steps always execute in
 pipeline order, regardless of argument order; duplicates run only once.
 Only selected steps run: prerequisites are **not** run automatically.
@@ -238,7 +256,7 @@ The active GWAS configuration is recorded under `{output-dir}/`, so re-running
 
 #### Explicit analysis configuration
 
-- `--cell-types` is always required and must match the reference cell-type names.
+- `--cell-type` is always required and must match the reference cell-type names.
 - `--peer-nk` and `--peer-keep` are required only for `peerCov`. Use `0`/`0`
   for known covariates only; no PEER factors are inferred in this mode.
 - `--twas-model-set filtered-signif|unfiltered` (default `filtered-signif`) selects the database for `runTWAS`. `buildDB` always retains `{ct}_models_unfiltered.db` for `buildLD` SNP lookup and generates `{ct}_models_filtered_signif.db` by filtering whole genes (`R^2 > 0.01` and CV `p < 0.05`, dropping unqualified genes entirely).
@@ -257,11 +275,11 @@ There is **no default LD ancestry**. Select the samples explicitly using the
 standard 1000 Genomes panel (`sample`, `pop`, `super_pop` columns):
 
 ```bash
-python3 medicell.py --extractLD --output-dir run_out --cell-types B,CD4T \
-    --chromosomes 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
+python3 medicell.py --extractLD --output-dir run_out --cell-type B,CD4T \
+    --chromosome 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
     --g1000-vcf-pattern 'path/to/1000G/chr{chr}.vcf.gz' \
     --g1000-panel path/to/integrated_call_samples_v3.20130502.ALL.panel \
-    --ld-populations EUR,EAS
+    --ld-population EUR,EAS
 ```
 
 `EUR,EAS` selects the union of both superpopulations. Subpopulations such as
@@ -275,10 +293,10 @@ subsetting, preserving the original pipeline semantics.
 Alternatively, supply a custom one-ID-per-line list:
 
 ```bash
-python3 medicell.py --extractLD --output-dir run_out --cell-types B,CD4T \
-    --chromosomes 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
+python3 medicell.py --extractLD --output-dir run_out --cell-type B,CD4T \
+    --chromosome 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
     --g1000-vcf-pattern 'path/to/1000G/chr{chr}.vcf.gz' \
-    --g1000-samples path/to/custom_samples.txt --ld-panel-id CUSTOM
+    --g1000-sample-list path/to/custom_samples.txt --ld-panel-id CUSTOM
 ```
 
 These two sample-selection modes are mutually exclusive. `--ld-panel-id` is
@@ -289,22 +307,22 @@ metadata only and never selects VCF samples. LD steps fail if no label can be
 resolved. Reuse the **same label** in later invocations:
 
 ```bash
-python3 medicell.py --buildLD --output-dir run_out --cell-types B,CD4T \
-    --chromosomes 10 --ld-panel-id EUR_EAS
+python3 medicell.py --buildLD --output-dir run_out --cell-type B,CD4T \
+    --chromosome 10 --ld-panel-id EUR_EAS
 ```
 
 Pre-extracted dosage files cannot be population-filtered because they do not
 carry sample identities. They must already contain the intended samples:
 
 ```bash
-python3 medicell.py --extractLD --output-dir run_out --cell-types B,CD4T \
-    --chromosomes 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
+python3 medicell.py --extractLD --output-dir run_out --cell-type B,CD4T \
+    --chromosome 10 --snp-annot-pattern 'path/to/snp_annot.chr{chr}.txt' \
     --ld-dosage-dir path/to/already_subset_dosages --ld-panel-id EUR_EAS
 ```
 
 This last mode aligns existing `chr10_EUR_EAS.txt.gz` dosages; it does not
-extract a new subset. Do not combine it with `--ld-populations`/`--g1000-panel`.
-Legacy combinations with `--g1000-samples` warn that the list is not applied.
+extract a new subset. Do not combine it with `--ld-population`/`--g1000-panel`.
+Legacy combinations with `--g1000-sample-list` warn that the list is not applied.
 Fresh extraction writes `chr{chr}_{panel}.samples.txt` and per-chromosome
 metadata recording selection mode/source, populations, sample count, and
 sample-list SHA-256. Re-extraction under an existing label rejects a different
@@ -312,7 +330,7 @@ or unverifiable sample list; use another label/directory instead.
 
 #### Parameters
 
-`--cell-types` and `--output-dir` are always required. Data inputs are required
+`--cell-type` and `--output-dir` are always required. Data inputs are required
 according to the selected steps above; tuning options retain their defaults:
 
 | Parameter | Description |
@@ -322,7 +340,7 @@ according to the selected steps above; tuning options retain their defaults:
 | `--enigma-ref` | single-cell reference matrix (TPM, aggregated by cell type) |
 | `--cibersortx-frax` | externally estimated CIBERSORTx cell-type fractions passed into `inferExp` (ENIGMA) instead of internal fraction estimation |
 | `--covariates` | covariates txt, first column = sample ID, then covariate columns (required for `peerCov`; format below) |
-| `--cat-covs` | comma-separated categorical covariate columns to dummy-encode (default none) |
+| `--cat-cov` | comma-separated categorical covariate columns to dummy-encode (default none) |
 | `--min-level-count` | drop categorical levels with fewer samples (default 5) |
 | `--peer-nk` | PEER hidden factors per cell type; explicit value required for `peerCov` |
 | `--peer-keep` | PEER factors kept; explicit value required for `peerCov`; must be ≤ `--peer-nk` |
@@ -331,9 +349,9 @@ according to the selected steps above; tuning options retain their defaults:
 | `--gene-annot` | gene annotation (TSS-collapsed `start == end`, or with `strand`/`tss` column to resolve TSS) |
 | `--snp-annot-file` | single-file genotype panel SNP annotation (for GWAS align) |
 | `--g1000-vcf-pattern` | 1000 Genomes Phase 3 VCF pattern, with `{chr}` placeholder |
-| `--g1000-panel` | Standard 1000G sample/pop/super_pop panel; required with `--ld-populations` |
-| `--ld-populations` | Comma-separated superpopulations/subpopulations, e.g. `EUR,EAS` or `CEU,GBR`; no default |
-| `--g1000-samples` | Explicit custom sample list matching the desired LD ancestry; alternative to panel/population selection |
+| `--g1000-panel` | Standard 1000G sample/pop/super_pop panel; required with `--ld-population` |
+| `--ld-population` | Comma-separated superpopulations/subpopulations, e.g. `EUR,EAS` or `CEU,GBR`; no default |
+| `--g1000-sample-list` | Explicit custom sample list matching the desired LD ancestry; alternative to panel/population selection |
 | `--gene-pos` | gene position annotation CSV (GRCh37, with gene_id/gene_name columns) |
 
 Input contracts:
@@ -360,7 +378,7 @@ Tab- or space-separated with a header. Two layouts are auto-detected:
 - **Legacy** (OneK1K-style): rows = covariates, columns = samples, first column
   = covariate names.
 
-Columns listed in `--cat-covs` are treated as categorical and dummy-encoded,
+Columns listed in `--cat-cov` are treated as categorical and dummy-encoded,
 and levels with fewer than `--min-level-count` samples are dropped.
 
 ```
@@ -373,12 +391,12 @@ To reuse a phenotype table stored in an RData file (e.g. the kidney
 
 ```r
 load("QTLData.RData")
-# put numeric covariates first, then the categorical ones you will list in --cat-covs
+# put numeric covariates first, then the categorical ones you will list in --cat-cov
 write.table(cbind(id = rownames(AAglomPhe2), AAglomPhe2),
             "glom_covariates.txt", sep = "\t", quote = FALSE)
 ```
 
-then run with `--covariates glom_covariates.txt --cat-covs Pairend,Gender,Batch`.
+then run with `--covariates glom_covariates.txt --cat-cov Pairend,Gender,Batch`.
 
 Run control:
 
@@ -389,10 +407,10 @@ Run control:
 | `--min-pct` | `normExp` gene filter: min sample fraction, 0–1 (default 0.01) |
 | `--min-samples` | `normExp` gene filter: min sample count floor (default 5) |
 | `--cell-type-twas` | run the full cell-type TWAS pipeline (all 12 TWAS steps; default when no step selector is specified) |
-| `--steps STEP [STEP ...]` | run a subset in pipeline order (space/comma-separated) |
+| `--step STEP [STEP ...]` | run a subset in pipeline order (space/comma-separated) |
 | `--<step>` | single-step flags (e.g. `--inferExp`, `--summarizeTWAS`), combinable across steps |
-| `--chromosomes` | comma-separated chromosomes (default 1–22) |
-| `--cell-types` | explicit space/comma-separated cell-type list; required |
+| `--chromosome` | comma-separated chromosomes (default 1–22) |
+| `--cell-type` | explicit space/comma-separated cell-type list; required |
 | `--cores` | unified parallel cores/workers across all pipeline steps (default 4) |
 | `--seed` | explicit `trainModel` seed; forces serial inner training (`--training-cores 1`) |
 | `--training-cores` | inner `trainModel` cores per `(cell_type, chr)` job (defaults from `--cores`) |
@@ -433,7 +451,7 @@ Executed in dependency order:
 
 `trainModel` dominates total runtime (roughly proportional to cell types x
 chromosomes). `--cores` parallelizes both `(cell_type, chromosome)` jobs and
-inner gene training, and `--steps` / `--chromosomes` can also split disjoint
+inner gene training, and `--step` / `--chromosome` can also split disjoint
 subsets across separate sessions into the same output directory.
 
 `buildDB` accepts only the current 24-column `trainModel` summaries with
@@ -460,12 +478,14 @@ All outputs are organized by stage into subdirectories under `{output-dir}/`:
 `{ct}` = cell type, `{n}` = chromosome, `{alpha}` = the `--alpha` value,
 `{panel}` = `--ld-panel-id`.
 
-### 2. Therapeutic prioritization with LINCS
+### 2. Cell-type-resolved perturbagen prioritization
 
-Downstream therapeutic prioritization is invoked separately via `medicell.py lincs` (or `medicell.py --lincs`).
-It connects cell-type-resolved TWAS results and cell-type expression profiles
-with LINCS L1000 perturbation signatures (`fgsea`) to score candidate compounds
-for each cell type:
+This module is run separately with `medicell.py lincs` (or `medicell.py --lincs`).
+It uses the cell-type-resolved TWAS results and cell-type expression profiles
+to identify the cell types in which each perturbagen, whether a compound or a
+genetic perturbation, is most likely to act. LINCS L1000 perturbation signatures
+are tested for enrichment with `fgsea`, and the MediCell scoring algorithm
+(step 3) then assigns each enriched perturbagen a score in every cell type:
 
 1. **`prepLincs`**: Splits TWAS summary
    statistics by z-score sign (`pos`: `zscore > 0`, `neg`: `zscore < 0`) and
@@ -479,12 +499,12 @@ for each cell type:
 3. **`scoreLincs`**: Selects the top
    perturbations per run, extracts their leading-edge genes and per-cell-type
    TWAS z-scores, computes cross-cell-type expression specificity (`expZscore`),
-   and sums `RankScore = |TWAS_zscore| * expZscore` over each drug's
-   leading-edge genes to produce a drug x cell-type prioritization matrix.
+   and sums `RankScore = |TWAS_zscore| * expZscore` over each perturbagen's
+   leading-edge genes to produce a perturbagen x cell-type score matrix.
 
 The `R4.4.3` environment defined in `envs/R4.4.3.yml` includes `fgsea`,
 `dplyr`, `tidyr`, `data.table`, and `readxl` (for `.xlsx` inputs) required by
-LINCS therapeutic prioritization, selected automatically (`R4.4.3` / `r_4.6.1`) or
+the LINCS perturbagen prioritization module, selected automatically (`R4.4.3` / `r_4.6.1`) or
 via `--lincs-env <env>`. Large
 GMT files (`data/ref/lincs/*.gmt`, >100 MB) are excluded from Git tracking; stage
 them locally under `data/ref/lincs/` or pass `--lincs-gmt`.
@@ -530,11 +550,11 @@ python3 medicell.py lincs \
 |---|---|---|
 | `--output-dir` | required | Output root (may reuse an existing TWAS `--output-dir` to read its ENIGMA deconvolution and TWAS summary outputs). |
 | `--cores` | `4` | Unified parallel worker/core budget across all steps (`--training-cores` / `--lincs-cores` still work as overrides). |
-| `--steps` / `--<step>` | `prepLincs,enrichLincs,scoreLincs` | Steps to run (defaults to `prepLincs,scoreLincs` with `--lincs-sig-csv`). |
+| `--step` / `--<step>` | `prepLincs,enrichLincs,scoreLincs` | Steps to run (defaults to `prepLincs,scoreLincs` with `--lincs-sig-csv`). |
 | `--trait` | auto / `trait` | Output trait tag; auto-reads `gwas_id` from the recorded GWAS metadata in `--output-dir` if present. |
 | `--label` / `--tissue` | `cohort` | Cohort/compartment label used in output file names (no tissue presets). |
 | `--direction` | `pos` | TWAS z-score direction: `pos` (`>0`), `neg` (`<0`), or `both`. |
-| `--cell-types` | all | Optional comma/space-separated subset of cell types (`scoreLincs` requires `>= 2`). |
+| `--cell-type` | all | Optional comma/space-separated subset of cell types (`scoreLincs` requires `>= 2`). |
 | `--twas-file` | from TWAS summary | TWAS summary table (defaults to `allcelltype_result.csv` or `FDRsig_allcelltype_result.csv` in `--output-dir`; supports `.csv`, `.tsv`, `.txt`, or `.xlsx` with `--twas-sheet`). |
 | `--twas-gene-col`, `--twas-zscore-col`, `--twas-padj-col`, `--twas-celltype-col` | auto-detect | Explicit column names if your TWAS table uses non-standard headers. |
 | `--exp-matrix` | from `inferExp` | Pre-built gene-symbol x cell-type CSV (rows = genes, columns = cell types). |
@@ -550,7 +570,7 @@ Outputs are organized by stage under `<output-dir>/`:
 |---|---|---|
 | Prepared inputs (`prepLincs`) | `{trait}_{label}_{dir}.csv`, `{trait}_{label}_twas_all.tsv`, `{label}_exp_matrix.csv` | Directional TWAS subset for `fgsea`, normalized `Gene`/`CellType`/`Zscore` table, and gene x cell-type expression matrix |
 | Perturbation enrichment (`enrichLincs`) | `LINCS_all_{trait}_{label}_{dir}.csv`, `LINCS_sig_{trait}_{label}_{dir}.csv` | All `fgsea`-tested perturbations and filtered LINCS hits |
-| Drug scoring (`scoreLincs`) | `{label}_{trait}_{dir}.SpeciGenes.txt`, `.LeadingGenesPool.txt`, `.LeadingGenesDrugPairs.txt`, `.twas_zscore.txt`, `.drug_celltype_score.RData`, `.drug_celltype_score.csv` | Top drug leading-edge gene sets, extracted TWAS z-scores, and final drug x cell-type score matrix |
+| Perturbagen scoring (`scoreLincs`) | `{label}_{trait}_{dir}.SpeciGenes.txt`, `.LeadingGenesPool.txt`, `.LeadingGenesDrugPairs.txt`, `.twas_zscore.txt`, `.drug_celltype_score.RData`, `.drug_celltype_score.csv` | Top drug leading-edge gene sets, extracted TWAS z-scores, and final drug x cell-type score matrix |
 
 ## Testing
 
@@ -603,10 +623,16 @@ handoff check.
 
 ## References
 
-- ENIGMA: deconvolution of bulk RNA-seq with single-cell reference
-- MetaXcan / S-PrediXcan: https://github.com/hakyimlab/MetaXcan
-- METAL: https://github.com/statgen/Metal
-- PEER: https://github.com/PMBio/peer
-- 1000 Genomes Project Phase 3
-- LINCS L1000 (GSE92742, GSE70138): https://www.lincsproject.org/
-- fgsea: https://bioconductor.org/packages/fgsea/
+1. Newman AM, Steen CB, Liu CL, et al. Determining cell type abundance and expression from bulk tissues with digital cytometry (CIBERSORTx). Nature Biotechnology 2019;37(7):773-782. doi:10.1038/s41587-019-0114-2
+2. Wang W, Zhou X, Wang J, et al. Approximate estimation of cell-type resolution transcriptome in bulk tissue through matrix completion (ENIGMA). Briefings in Bioinformatics 2023;24(5):bbad273. doi:10.1093/bib/bbad273. Software: https://github.com/WWXkenmo/ENIGMA
+3. Stegle O, Parts L, Piipari M, Winn J, Durbin R. Using probabilistic estimation of expression residuals (PEER) to obtain increased power and interpretability of gene expression analyses. Nature Protocols 2012;7(3):500-507. doi:10.1038/nprot.2011.457. Software: https://github.com/PMBio/peer
+4. Gamazon ER, Wheeler HE, Shah KP, et al. A gene-based association method for mapping traits using reference transcriptome data (PrediXcan). Nature Genetics 2015;47(9):1091-1098. doi:10.1038/ng.3367
+5. Barbeira AN, Dickinson SP, Bonazzola R, et al. Exploring the phenotypic consequences of tissue specific gene expression variation inferred from GWAS summary statistics (S-PrediXcan / MetaXcan). Nature Communications 2018;9(1):1825. doi:10.1038/s41467-018-03621-1. Software: https://github.com/hakyimlab/MetaXcan
+6. Willer CJ, Li Y, Abecasis GR. METAL: fast and efficient meta-analysis of genomewide association scans. Bioinformatics 2010;26(17):2190-2191. doi:10.1093/bioinformatics/btq340. Software: https://github.com/statgen/METAL
+7. The 1000 Genomes Project Consortium, Auton A, Brooks LD, et al. A global reference for human genetic variation. Nature 2015;526(7571):68-74. doi:10.1038/nature15393
+8. Subramanian A, Narayan R, Corsello SM, et al. A next generation connectivity map: L1000 platform and the first 1,000,000 profiles. Cell 2017;171(6):1437-1452.e17. doi:10.1016/j.cell.2017.10.049. Data: GSE92742 and GSE70138
+9. Keenan AB, Jenkins SL, Jagodnik KM, et al. The Library of Integrated Network-based Cellular Signatures NIH program: system-level cataloging of human cells response to perturbations. Cell Systems 2018;6(1):13-24. doi:10.1016/j.cels.2017.11.001. Portal: https://www.lincsproject.org/
+10. Korotkevich G, Sukhov V, Budin N, Shpak B, Artyomov MN, Sergushichev A. Fast gene set enrichment analysis (fgsea). bioRxiv 2016:060012. doi:10.1101/060012. Software: https://bioconductor.org/packages/fgsea/
+11. Iorio F, Bosotti R, Scacheri E, et al. Discovery of drug mode of action and drug repositioning from transcriptional responses. Proceedings of the National Academy of Sciences 2010;107(33):14621-14626. doi:10.1073/pnas.1000138107
+12. Diaconis P, Graham RL. Spearman's footrule as a measure of disarray. Journal of the Royal Statistical Society Series B 1977;39(2):262-268. doi:10.1111/j.2517-6161.1977.tb01624.x
+13. Lin S. Space oriented rank-based data integration. Statistical Applications in Genetics and Molecular Biology 2010;9(1):Article 20. doi:10.2202/1544-6115.1534

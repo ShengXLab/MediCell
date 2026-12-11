@@ -150,10 +150,10 @@ class RuntimeSetupTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as ctx_twas:
                 medicell.run_twas_mode([
                     '--output-dir', str(out_twas),
-                    '--steps', 'metaGWAS',
+                    '--step', 'metaGWAS',
                     '--gwas-profile', 'sle-legacy-pbmc',
-                    '--cell-types', 'CD4T',
-                    '--chromosomes', '10',
+                    '--cell-type', 'CD4T',
+                    '--chromosome', '10',
                     '--env-base', str(bad_base),
                 ])
             self.assertIn('--env-base runtime not found', str(ctx_twas.exception))
@@ -161,7 +161,7 @@ class RuntimeSetupTests(unittest.TestCase):
             with self.assertRaises(SystemExit) as ctx_lincs:
                 medicell.run_lincs_mode([
                     '--output-dir', str(out_lincs),
-                    '--steps', 'prepLincs',
+                    '--step', 'prepLincs',
                     '--env-base', str(bad_base),
                 ])
             self.assertIn('--env-base runtime not found', str(ctx_lincs.exception))
@@ -174,10 +174,10 @@ class RuntimeSetupTests(unittest.TestCase):
             with mock.patch.object(medicell, 'make_conda_runner', return_value=runner):
                 medicell.run_twas_mode([
                     '--output-dir', str(out),
-                    '--steps', 'metaGWAS',
+                    '--step', 'metaGWAS',
                     '--gwas-profile', 'sle-legacy-pbmc',
-                    '--cell-types', 'CD4T',
-                    '--chromosomes', '10',
+                    '--cell-type', 'CD4T',
+                    '--chromosome', '10',
                 ])
             runner.assert_called_once()
             self.assertEqual(runner.call_args[0][0], 'imlatools')

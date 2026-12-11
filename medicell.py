@@ -55,7 +55,7 @@ ALL_STEPS = [name for name, _, _ in TWAS_STEPS]
 STEP_DESCRIPTIONS = {name: desc for name, _, desc in TWAS_STEPS}
 SCRIPT_FILES = {name: script for name, script, _ in TWAS_STEPS}
 
-# Retained for backward-compatible --steps CLI invocation.
+# Retained for backward-compatible --step CLI invocation.
 STEP_ALIASES = {
     "M01": "inferExp",
     "M02exp": "normExp",
@@ -273,12 +273,12 @@ def parse_cell_types(parser, raw, required=True):
     cell_types = raw.replace(",", " ").split() if raw else []
     if not cell_types:
         if required:
-            parser.error("--cell-types cannot be empty")
+            parser.error("--cell-type cannot be empty")
         return []
     if any(not re.fullmatch(SAFE_NAME, ct) for ct in cell_types):
         parser.error("cell type names must be safe output labels ([A-Za-z0-9_.-])")
     if len(set(cell_types)) != len(cell_types):
-        parser.error("--cell-types contains duplicates")
+        parser.error("--cell-type contains duplicates")
     return cell_types
 
 
@@ -288,7 +288,7 @@ def parse_chromosomes(parser, raw):
     for token in raw.split(","):
         token = token.strip()
         if not token:
-            parser.error("--chromosomes cannot contain empty values")
+            parser.error("--chromosome cannot contain empty values")
         if not re.fullmatch(r"\d+", token) or not 1 <= int(token) <= 22:
             parser.error(f"invalid chromosome {token!r} (must be 1-22)")
         num = int(token)
@@ -301,11 +301,11 @@ def resolve_step_selection(
     parser, args, canonical_steps, aliases, default_steps_fn,
     *, empty_msg, unknown_prefix, has_full_flag=False
 ):
-    """Normalize --steps / --<step> flags into ordered canonical step names."""
+    """Normalize --step / --<step> flags into ordered canonical step names."""
     flagged = [step for step in canonical_steps if getattr(args, "flag_" + step)]
     full_active = has_full_flag and args.cell_type_twas
     if flagged and (full_active or args.steps is not None):
-        suffix = "--cell-type-twas or --steps" if has_full_flag else "--steps"
+        suffix = "--cell-type-twas or --step" if has_full_flag else "--step"
         parser.error(f"step shortcut flags (--{',--'.join(flagged)}) cannot be combined with {suffix}")
 
     if flagged:
@@ -359,7 +359,7 @@ def build_twas_parser():
     p.add_argument("--tpm-min", type=float, default=0.1, help="normExp gene filter: min inferred TPM (default 0.1)")
     p.add_argument("--min-pct", type=float, default=0.01, help="normExp gene filter: min sample fraction, 0-1 (default 0.01)")
     p.add_argument("--min-samples", type=int, default=5, help="normExp gene filter: min sample count floor (default 5)")
-    p.add_argument("--cat-covs", default="", help="peerCov: comma-separated categorical covariate columns to dummy-encode")
+    p.add_argument("--cat-cov", "--cat-covs", dest="cat_covs", default="", help="peerCov: comma-separated categorical covariate columns to dummy-encode")
     p.add_argument("--min-level-count", type=int, default=5, help="peerCov: drop categorical levels with fewer samples (default 5)")
     p.add_argument("--peer-nk", type=int, default=None, help="PEER hidden factors; required explicitly for peerCov")
     p.add_argument("--peer-keep", type=int, default=None, help="PEER factors kept; required explicitly for peerCov")
@@ -368,12 +368,12 @@ def build_twas_parser():
     mode.add_argument("--cell-type-twas", action="store_true",
                       help="run the cell-type TWAS pipeline (default when no step selector is given)")
     mode.add_argument("--all", dest="cell_type_twas", action="store_true", help=argparse.SUPPRESS)
-    mode.add_argument("--steps", nargs="+", metavar="STEP",
+    mode.add_argument("--step", "--steps", dest="steps", nargs="+", metavar="STEP",
                       help="run only these steps in pipeline order: " + ",".join(ALL_STEPS))
 
-    p.add_argument("--chromosomes", default=",".join(str(c) for c in range(1, 23)),
+    p.add_argument("--chromosome", "--chromosomes", dest="chromosomes", default=",".join(str(c) for c in range(1, 23)),
                    help="comma-separated chromosome list (default 1-22)")
-    p.add_argument("--cell-types", required=True,
+    p.add_argument("--cell-type", "--cell-types", dest="cell_types", metavar="CELL_TYPE", required=True,
                    help="space/comma-separated cell types matching the reference and fractions")
 
     data = p.add_argument_group("data inputs")
@@ -387,9 +387,9 @@ def build_twas_parser():
     data.add_argument("--snp-annot-file", default="", help="single-file genotype panel SNP annotation (used by alignGWAS)")
     data.add_argument("--gwas-dir", default="", help="directory holding GWAS files (used by legacy --gwas-profile)")
     data.add_argument("--g1000-vcf-pattern", default="", help="1000G Phase 3 VCF pattern with {chr} placeholder")
-    data.add_argument("--g1000-samples", default="", help="explicit custom 1000G sample list (alternative to population selection)")
-    data.add_argument("--g1000-panel", default="", help="1000G panel with sample/pop/super_pop columns; requires --ld-populations")
-    data.add_argument("--ld-populations", default="", help="comma-separated LD populations, e.g. EUR,EAS or CEU,GBR; no default")
+    data.add_argument("--g1000-sample-list", "--g1000-samples", dest="g1000_samples", default="", help="explicit custom 1000G sample list (alternative to population selection)")
+    data.add_argument("--g1000-panel", default="", help="1000G panel with sample/pop/super_pop columns; requires --ld-population")
+    data.add_argument("--ld-population", "--ld-populations", dest="ld_populations", metavar="LD_POPULATION", default="", help="comma-separated LD populations, e.g. EUR,EAS or CEU,GBR; no default")
     data.add_argument("--gene-pos", default="", help="gene position annotation CSV (gene_id/gene_name columns)")
     data.add_argument("--ld-dosage-dir", default="", help="pre-extracted 1000G dosage directory (skips extractLD extraction)")
     data.add_argument("--gwas-summary", default="",
@@ -442,7 +442,7 @@ def build_twas_parser():
     env.add_argument("--bcf-plugins", default="", help="bcftools plugins directory (empty = auto)")
     env.add_argument("--gwas-id", default=None, help="trait label used in output names and reports")
 
-    step_flags = p.add_argument_group("step shortcuts (alternative to --cell-type-twas / --steps)")
+    step_flags = p.add_argument_group("step shortcuts (alternative to --cell-type-twas / --step)")
     for step in ALL_STEPS:
         step_flags.add_argument("--" + step, dest="flag_" + step, action="store_true",
                                 help="run " + step + ": " + STEP_DESCRIPTIONS[step])
@@ -621,7 +621,7 @@ def parse_args(argv=None):
 
     args.steps, args.step_aliases = resolve_step_selection(
         p, args, ALL_STEPS, STEP_ALIASES, _default_twas_steps,
-        empty_msg="--steps cannot contain empty steps",
+        empty_msg="--step cannot contain empty steps",
         unknown_prefix="unknown steps",
         has_full_flag=True,
     )
@@ -662,21 +662,21 @@ def parse_args(argv=None):
     except ValueError as exc:
         p.error(str(exc))
     if bool(args.g1000_panel) != bool(args.ld_populations):
-        p.error("--g1000-panel and --ld-populations must be supplied together")
+        p.error("--g1000-panel and --ld-population must be supplied together")
     if args.g1000_samples and args.ld_populations:
-        p.error("choose --g1000-samples OR --g1000-panel with --ld-populations")
+        p.error("choose --g1000-sample-list OR --g1000-panel with --ld-population")
     if args.ld_dosage_dir and (args.ld_populations or args.g1000_panel):
         p.error("--ld-dosage-dir cannot be population-filtered; use already-subset dosages with --ld-panel-id")
     if "extractLD" in args.steps:
         if not args.ld_dosage_dir and not (args.g1000_samples or args.ld_populations):
-            p.error("extractLD requires --g1000-samples OR --g1000-panel with --ld-populations")
+            p.error("extractLD requires --g1000-sample-list OR --g1000-panel with --ld-population")
         if args.ld_populations:
             try:
                 population_samples(args.g1000_panel, ",".join(args.ld_populations))
             except (OSError, ValueError) as exc:
                 p.error(str(exc))
         if args.ld_dosage_dir and args.g1000_samples:
-            print("[ld] WARNING: --g1000-samples is not applied to pre-extracted dosages", file=sys.stderr)
+            print("[ld] WARNING: --g1000-sample-list is not applied to pre-extracted dosages", file=sys.stderr)
 
     required_inputs = {
         "inferExp": ("bulk_tpm", "enigma_ref", "cibersortx_frax"),
@@ -698,7 +698,7 @@ def parse_args(argv=None):
     resolve_twas_gwas_mode(p, args)
     args.ld_panel_id = args.ld_panel_id or "_".join(args.ld_populations) or args.gwas_population
     if set(args.steps) & {"extractLD", "buildLD", "runTWAS"} and not args.ld_panel_id:
-        p.error("LD steps require --ld-populations, --ld-panel-id, or an explicit --gwas-population label")
+        p.error("LD steps require --ld-population, --ld-panel-id, or an explicit --gwas-population label")
     args.ld_panel_id = args.ld_panel_id or "unspecified"
     return args
 
@@ -715,14 +715,14 @@ def build_lincs_parser():
     )
     p.add_argument("--output-dir", required=True,
                    help="output directory (may reuse TWAS output-dir containing M01_deconvolution/M08_summary)")
-    p.add_argument("--steps", nargs="+", metavar="STEP", default=None,
+    p.add_argument("--step", "--steps", dest="steps", nargs="+", metavar="STEP", default=None,
                    help="LINCS steps in order: " + ",".join(LINCS_STEPS))
     for lstep in LINCS_STEPS:
         p.add_argument("--" + lstep, dest="flag_" + lstep, action="store_true", help="run LINCS step " + lstep)
     p.add_argument("--trait", default="", help="trait label for output tags (default: from M04 gwas_run.json or 'trait')")
     p.add_argument("--tissue", "--label", dest="tissue", default="cohort", help="cohort label in output names (default cohort)")
     p.add_argument("--direction", choices=["pos", "neg", "both"], default="pos", help="TWAS z-score direction (default pos)")
-    p.add_argument("--cell-types", default="", help="optional space/comma-separated cell types to retain")
+    p.add_argument("--cell-type", "--cell-types", dest="cell_types", metavar="CELL_TYPE", default="", help="optional space/comma-separated cell types to retain")
 
     twas = p.add_argument_group("TWAS and expression inputs")
     twas.add_argument("--twas-file", default="", help="TWAS summary table (.csv/.tsv/.xlsx)")
@@ -772,7 +772,7 @@ def parse_lincs_args(argv):
     args.steps, _ = resolve_step_selection(
         p, args, LINCS_STEPS, LINCS_STEP_ALIASES,
         lambda a: ["prepLincs", "scoreLincs"] if a.lincs_sig_csv else LINCS_STEPS.copy(),
-        empty_msg="--steps cannot contain empty values",
+        empty_msg="--step cannot contain empty values",
         unknown_prefix="unknown LINCS steps",
         has_full_flag=False,
     )
@@ -1167,7 +1167,7 @@ def main():
     if argv and argv[0] == "cell-type-twas":
         argv = ["--cell-type-twas"] + argv[1:]
     elif argv and (argv[0] in ALL_STEPS or argv[0] in STEP_ALIASES):
-        argv = ["--steps", argv[0]] + argv[1:]
+        argv = ["--step", argv[0]] + argv[1:]
     run_twas_mode(argv)
 
 

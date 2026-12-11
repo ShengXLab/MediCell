@@ -112,7 +112,7 @@ if python3 -u medicell.py lincs \
     --exp-matrix "$OUT/fixture/exp.csv" \
     --lincs-gmt "$OUT/fixture/custom.gmt" \
     --lincs-pert-phase1 "" --lincs-pert-phase2 "" \
-    --cell-types CellA --trait TESTTRAIT --label cohortA --direction pos \
+    --cell-type CellA --trait TESTTRAIT --label cohortA --direction pos \
     >"$OUT/single_ct_reject.log" 2>&1; then
     echo "ERROR: single-cell-type LINCS scoring should have failed" >&2
     exit 1

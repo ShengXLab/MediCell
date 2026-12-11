@@ -60,7 +60,7 @@ focused tests and the 12-step TWAS check.
 | Bulk and ENIGMA reference | 150 genes; 6 reference cell types (`Mono,NK,CD4T,B,CD8T,DC`) |
 | Known covariates | Sex, age, and 10 genotype principal components |
 | PEER | Two factors estimated and retained (`--peer-nk 2 --peer-keep 2`) |
-| Target cell types & chromosome | `CD4T,B`, chromosome 10 (`--chromosomes 10`) |
+| Target cell types & chromosome | `CD4T,B`, chromosome 10 (`--chromosome 10`) |
 | Target genes | 14 protein-coding `chr10` genes (`C10orf128`, `PPA1`, `MGMT`, `AKR1C2`, `C10orf32`, `ADARB2`, `GDI2`, `STOX1`, `ACTA2`, `VCL`, `CCSER2`, `GSTO1`, `NEBL`, `DPYSL4`) |
 | Genotypes | 197 non-palindromic `chr10` SNPs |
 | GWAS | Two-study GRCh37 `beta_se` manifest (`bentham`, `jiang`, 197 SNPs each) |

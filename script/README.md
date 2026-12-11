@@ -8,7 +8,7 @@ where noted) rather than hardcoded local paths.
 ## Directory Layout
 
 - `script/`: top-level step entrypoints (`M01_*`–`M08_*` for cell-type TWAS, `L01_*`–`L03_*` for
-  LINCS therapeutic prioritization).
+  LINCS-based perturbagen prioritization).
 - `script/helpers/`: modular helper libraries, validation contracts, parallel
   runners, and sub-step utilities called by the entrypoint scripts.
 
@@ -16,7 +16,7 @@ where noted) rather than hardcoded local paths.
 
 ## Cell-Type TWAS Pipeline Entrypoints
 
-Invoked by `python3 medicell.py` (using `--cell-type-twas`, `--steps`, `--<step>`, or
+Invoked by `python3 medicell.py` (using `--cell-type-twas`, `--step`, `--<step>`, or
 positional `<step>`).
 
 | Step (`--<step>`) | Script | Conda Env | Parallelism (`--cores`) | Purpose |
@@ -36,7 +36,7 @@ positional `<step>`).
 
 ---
 
-## LINCS Therapeutic Prioritization Entrypoints
+## LINCS Perturbagen Prioritization Entrypoints
 
 Invoked by `python3 medicell.py lincs` (or `python3 medicell.py --lincs`).
 

@@ -503,7 +503,7 @@ run_tissue_twas() {
 
     local -a common_args=(
         --cores "$CORES"
-        --cell-types "$TISSUE_CELL_TYPES"
+        --cell-type "$TISSUE_CELL_TYPES"
         --training-population EUR
         --genome-build GRCh37
         --snp-annot-file "$TISSUE_SNP_ANNOT_FILE"
@@ -517,7 +517,7 @@ run_tissue_twas() {
     )
     local -a extra_args=()
     if [[ -n "$TISSUE_CAT_COVS" ]]; then
-        extra_args+=(--cat-covs "$TISSUE_CAT_COVS")
+        extra_args+=(--cat-cov "$TISSUE_CAT_COVS")
     fi
 
     # 2a. SLE: full 12-step pipeline (builds M01-M06 models once) + EUR_EAS meta-analysis
@@ -544,7 +544,7 @@ run_tissue_twas() {
             --gwas-id SLE --gwas-filter-policy legacy \
             --gwas-population EUR_EAS --ld-panel-id EUR_EAS \
             --g1000-vcf-pattern "$G1000_VCF_PATTERN" \
-            --g1000-samples "$SAMPLES_EUR_EAS" \
+            --g1000-sample-list "$SAMPLES_EUR_EAS" \
             --ld-dosage-dir "$LD_DIR/${tissue}_EUR_EAS" \
             ${extra_args[@]+"${extra_args[@]}"}
     else
@@ -552,12 +552,12 @@ run_tissue_twas() {
     fi
 
     # 2b. eGFR: reuse tissue expression/models from SLE, extract/build EUR LD once
-    #     (`--steps` is mutually exclusive with `--cell-type-twas`)
+    #     (`--step` is mutually exclusive with `--cell-type-twas`)
     if [[ ! -s "$egfr_dir/M08_summary/allcelltype_result.csv" ]]; then
         log "Running TWAS: $tissue | eGFR (reuse models, build EUR LD)"
         link_shared_stages "$sle_dir" "$egfr_dir" 0
         run_cmd python3 -u medicell.py \
-            --steps alignGWAS extractLD buildLD runTWAS summarizeTWAS \
+            --step alignGWAS extractLD buildLD runTWAS summarizeTWAS \
             --output-dir "$egfr_dir" \
             "${common_args[@]}" \
             "${eur_common_args[@]}" \
@@ -565,7 +565,7 @@ run_tissue_twas() {
             --gwas-manifest "$PREP_DIR/manifests/eGFR.tsv" \
             --gwas-id eGFR \
             --g1000-vcf-pattern "$G1000_VCF_PATTERN" \
-            --g1000-samples "$SAMPLES_EUR" \
+            --g1000-sample-list "$SAMPLES_EUR" \
             --ld-dosage-dir "$LD_DIR/${tissue}_EUR"
     else
         log "Skipping TWAS: $tissue | eGFR (already complete)"
@@ -582,7 +582,7 @@ run_tissue_twas() {
         log "Running TWAS: $tissue | $trait (reuse models + EUR LD)"
         link_shared_stages "$egfr_dir" "$tr_dir" 1
         run_cmd python3 -u medicell.py \
-            --steps alignGWAS runTWAS summarizeTWAS \
+            --step alignGWAS runTWAS summarizeTWAS \
             --output-dir "$tr_dir" \
             "${common_args[@]}" \
             "${eur_common_args[@]}" \

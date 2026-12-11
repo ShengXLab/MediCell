@@ -122,7 +122,7 @@ cell_types <- if (nzchar(cell_types_raw)) strsplit(trimws(cell_types_raw), "[[:s
 if (length(cell_types) > 0) {
   twas_df <- twas_df[twas_df[[ct_col]] %in% cell_types, , drop = FALSE]
   if (nrow(twas_df) == 0) {
-    stop("No TWAS rows match requested --cell-types: ", paste(cell_types, collapse = ", "))
+    stop("No TWAS rows match requested --cell-type: ", paste(cell_types, collapse = ", "))
   }
 }
 n_twas_cts <- length(unique(twas_df[[ct_col]]))

@@ -29,7 +29,7 @@ class PopulationTests(unittest.TestCase):
         self.output = self.root / "samples.txt"
 
     def parse(self, *flags, step="extractLD"):
-        argv = ["--output-dir", str(self.root / "out"), "--cell-types", "B", "--steps", step]
+        argv = ["--output-dir", str(self.root / "out"), "--cell-type", "B", "--step", step]
         if step == "extractLD":
             argv += ["--snp-annot-pattern", "annot.chr{chr}.txt", "--g1000-vcf-pattern", "chr{chr}.vcf.gz"]
         with contextlib.redirect_stderr(io.StringIO()):
@@ -47,14 +47,14 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual(self.select("GBR,CEU"), ["S1", "S4"])
 
     def test_normalization_and_derived_label(self):
-        args = self.parse("--ld-populations", " eur, EAS ", "--g1000-panel", str(self.panel))
+        args = self.parse("--ld-population", " eur, EAS ", "--g1000-panel", str(self.panel))
         self.assertEqual(args.ld_populations, ["EUR", "EAS"])
         self.assertEqual(args.ld_panel_id, "EUR_EAS")
-        args = self.parse("--ld-populations", "EUR", "--g1000-panel", str(self.panel), "--ld-panel-id", "CUSTOM")
+        args = self.parse("--ld-population", "EUR", "--g1000-panel", str(self.panel), "--ld-panel-id", "CUSTOM")
         self.assertEqual(args.ld_panel_id, "CUSTOM")
 
     def test_documented_label_reuse(self):
-        fresh = self.parse("--ld-populations", "EUR,EAS", "--g1000-panel", str(self.panel))
+        fresh = self.parse("--ld-population", "EUR,EAS", "--g1000-panel", str(self.panel))
         cached = self.parse("--ld-dosage-dir", "/tmp/already_subset_dosages", "--ld-panel-id", "EUR_EAS")
         build = self.parse("--ld-panel-id", "EUR_EAS", step="buildLD")
         self.assertEqual([fresh.ld_panel_id, cached.ld_panel_id, build.ld_panel_id], ["EUR_EAS"] * 3)
@@ -67,17 +67,17 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual(self.parse(step="normExp").ld_panel_id, "unspecified")
 
     def test_ambiguous_or_incomplete_sources_fail(self):
-        for flags in [[], ["--ld-populations", "EUR"], ["--g1000-panel", str(self.panel)],
-                      ["--ld-populations", "EUR", "--g1000-panel", str(self.panel), "--g1000-samples", "samples.txt"]]:
+        for flags in [[], ["--ld-population", "EUR"], ["--g1000-panel", str(self.panel)],
+                      ["--ld-population", "EUR", "--g1000-panel", str(self.panel), "--g1000-sample-list", "samples.txt"]]:
             with self.subTest(flags=flags), self.assertRaises(SystemExit):
                 self.parse(*flags)
-        args = self.parse("--g1000-samples", "custom.txt", "--ld-panel-id", "CUSTOM")
+        args = self.parse("--g1000-sample-list", "custom.txt", "--ld-panel-id", "CUSTOM")
         self.assertEqual(args.g1000_samples, "custom.txt")
 
     def test_invalid_population_tokens_fail(self):
         for tokens in ["EUR,", ",EUR", "EUR,,EAS", "EUR,eur", "EUR,TYPO", "EUR;EAS"]:
             with self.subTest(tokens=tokens), self.assertRaises(SystemExit):
-                self.parse("--ld-populations", tokens, "--g1000-panel", str(self.panel))
+                self.parse("--ld-population", tokens, "--g1000-panel", str(self.panel))
 
     def test_invalid_panels_fail(self):
         self.assertTrue(callable(getattr(ld, "population_samples", None)), "population selector is missing")
@@ -92,7 +92,7 @@ class PopulationTests(unittest.TestCase):
         args = self.parse("--ld-dosage-dir", "/tmp/cache", "--ld-panel-id", "CUSTOM")
         self.assertEqual(args.ld_panel_id, "CUSTOM")
         with self.assertRaises(SystemExit):
-            self.parse("--ld-dosage-dir", "/tmp/cache", "--ld-populations", "EUR", "--g1000-panel", str(self.panel))
+            self.parse("--ld-dosage-dir", "/tmp/cache", "--ld-population", "EUR", "--g1000-panel", str(self.panel))
 
     def test_manual_sample_validation_is_preserved(self):
         available = self.root / "available.txt"

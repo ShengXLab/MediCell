@@ -4,8 +4,8 @@ The cell-type TWAS workflow is summarized in seven stages. These are overview
 stages, not the number of individual driver steps. Genotype quality control and
 CIBERSORTx cell-fraction estimation are external preprocessing steps.
 
-The [workflow diagram](docs/workflow.png) also shows optional downstream LINCS
-therapeutic prioritization. Biological inputs and private test fixtures are not
+The [workflow diagram](docs/workflow.png) also shows the optional downstream
+LINCS-based perturbagen prioritization module. Biological inputs and private test fixtures are not
 included in this repository.
 
 ## 1. Cell proportion estimation and cell-type-specific expression deconvolution
@@ -67,5 +67,5 @@ with the cell-type weight databases and LD covariance matrices.
 Use `script/M08_ResultStatistic.R` (driver step `summarizeTWAS`) to summarize
 TWAS associations and multiple-testing results.
 
-Optional LINCS therapeutic prioritization is available through
+Optional LINCS-based perturbagen prioritization is available through
 `medicell.py lincs`; see [README.md](README.md) for its inputs and commands.

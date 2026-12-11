@@ -11,7 +11,7 @@ genetic effects. It has two modules:
 2. **Cell-type-resolved perturbagen prioritization.** A scoring algorithm
    developed for MediCell (`medicell.py lincs`) identifies the cell types in
    which pharmacological or genetic perturbations are most likely to act on a
-   trait. LINCS L1000 [8] perturbagen signatures are first tested for
+   trait. LINCS L1000 [8, 9] perturbagen signatures are first tested for
    enrichment among the TWAS genes with `fgsea` [10]. For the leading-edge genes
    of each enriched perturbagen, the TWAS association strength is then
    weighted by how specifically each gene is expressed in a cell type. Summing
@@ -142,11 +142,11 @@ conda run -n r3.6.3 Rscript --vanilla script/check_runtime.R peer
 #### Required data
 
 - **Cohort & sequencing data (self-prepared):**
-  - **Bulk RNA-seq** expression matrix (`--bulk-tpm`, TPM) and **matched individual genotypes** (`--genotype-pattern`, dosage `[0, 2]` + SNP annotations `--snp-annot-pattern` / `--snp-annot-file`) from the same individuals, along with **sample covariates** (`--covariates`, e.g., PCs, sex, age, batch).
-  - **Tissue-matched scRNA-seq reference** (`--enigma-ref`, cell-type-aggregated TPM) and **cell-type fractions** (`--cibersortx-frax`, externally estimated via [CIBERSORTx](https://cibersortx.stanford.edu/)).
+  - **Bulk RNA-seq** expression matrix (`--bulk-tpm`, TPM) and **matched individual genotypes** (`--genotype-pattern`, dosage `[0, 2]` + SNP annotations `--snp-annot-pattern` / `--snp-annot-file`) from the same individuals, along with **sample covariates** (`--covariates`, e.g., PCs, sex, age, batch). Pre-filter expression inputs to **protein-coding genes** to match the manuscript workflow (`normExp` does not filter gene biotypes automatically).
+  - **Tissue-matched scRNA-seq reference** (`--enigma-ref`, cell-type-aggregated TPM over protein-coding genes) and **cell-type fractions** (`--cibersortx-frax`, externally estimated via [CIBERSORTx](https://cibersortx.stanford.edu/) [1]).
   - **GWAS summary statistics** (`--gwas-manifest` or `--gwas-summary`) for the target trait/disease (e.g., from the [NHGRI-EBI GWAS Catalog](https://www.ebi.ac.uk/gwas/) or published studies).
 - **Public reference data (download & match genome build / GWAS ancestry):**
-  - **1000 Genomes Phase 3 VCFs & sample panel** (`--g1000-vcf-pattern`, `--g1000-panel`, `--ld-population` matched to GWAS ancestry): [1000 Genomes Phase 3 FTP/HTTPS release](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) (including per-chromosome VCFs and `integrated_call_samples_v3.20130502.ALL.panel`).
+  - **1000 Genomes Phase 3 VCFs & sample panel** [7] (`--g1000-vcf-pattern`, `--g1000-panel`, `--ld-population` matched to GWAS ancestry): [1000 Genomes Phase 3 FTP/HTTPS release](https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/release/20130502/) (including per-chromosome VCFs and `integrated_call_samples_v3.20130502.ALL.panel`).
   - **Gene annotations & ID mapping** (`--gene-annot`, `--gene-pos`): [GENCODE Human](https://www.gencodegenes.org/human/) ([GRCh37 Release 19](https://www.gencodegenes.org/human/release_19.html)) or Ensembl archive matching your assembly (`GRCh37` / `GRCh38`).
 
 #### Quick start
@@ -160,7 +160,7 @@ python3 medicell.py --output-dir run_out --cell-type-twas \
     --peer-nk 2 --peer-keep 2 \
     --training-population EUR --gwas-population EUR_EAS \
     --bulk-tpm           path/to/bulk_TPM.txt \
-    --enigma-ref         path/to/sc_reference_TPM.matrx \
+    --enigma-ref         path/to/sc_reference_TPM.matrix \
     --cibersortx-frax    path/to/CIBERSORTx_fractions.txt \
     --covariates         path/to/covariates.txt \
     --snp-annot-pattern  path/to/snp_annot.chr{chr}.txt \
@@ -184,7 +184,7 @@ or `--step`:
 ```bash
 # Run only ENIGMA expression inference
 python3 medicell.py --inferExp --output-dir run_out --cell-type B,CD4T \
-    --bulk-tpm path/to/bulk_TPM.txt --enigma-ref path/to/sc_reference_TPM.matrx \
+    --bulk-tpm path/to/bulk_TPM.txt --enigma-ref path/to/sc_reference_TPM.matrix \
     --cibersortx-frax path/to/CIBERSORTx_fractions.txt
 
 # Run only the TWAS summary step, using existing TWAS results in run_out
@@ -366,6 +366,7 @@ Input contracts:
 | `--gwas-population` | GWAS ancestry metadata; fallback LD label only when no explicit panel label/populations are supplied; never filters samples |
 | `--ld-panel-id` | LD output label; explicit label > selected populations joined by `_` > explicit/recovered `--gwas-population`; no ancestry default |
 | `--twas-model-set` | `filtered-signif` (default; gene-level filter `R^2 > 0.01` & CV `p < 0.05`) or `unfiltered` for `runTWAS`; `buildDB` always retains `unfiltered` DB for `buildLD` |
+| `--gwas-filter-policy` | `none` (default for `--gwas-manifest`) or `legacy` (filters discordant study effect directions and heterogeneity `I^2 > 50%` & `P_het < 0.05`, matching the manuscript heterogeneity filter) |
 | `--maf` | MAF threshold for `trainModel` genotypes in `[0, 0.5]` (default `0.01`; manuscript used `0.05`) |
 | `--maf-policy` | `filter` (drop variants `< --maf`) or `verify` (fail if input genotype violates `--maf`) |
 
@@ -436,18 +437,18 @@ Executed in dependency order:
 
 | Step | What it does |
 |---|---|
-| `inferExp` | ENIGMA trace-norm deconvolution using externally estimated CIBERSORTx cell fractions |
-| `normExp` | filter low-expression genes (TPM > `--tpm-min` in `max(--min-pct x N, --min-samples)` samples), per-gene inverse-normal transform per cell type |
+| `inferExp` | ENIGMA trace-norm deconvolution (`preprocess = "log"`, `beta = 1`, default `--alpha 0.1`) using externally estimated CIBERSORTx cell fractions |
+| `normExp` | filter low-expression genes (`TPM > --tpm-min` in at least `max(ceil(--min-pct x N), --min-samples)` samples), followed by per-gene rank-based inverse normal transformation (INT) per cell type |
 | `peerCov` | PEER factors + covariates for model training (parallelized across cell types) |
-| `trainModel` | nested-CV elastic-net GReX models (parallelized across cell types x chromosomes and genes) |
+| `trainModel` | nested-CV elastic-net GReX models (`alpha = 0.5`, `±1 Mb` cis-window around TSS, 5-fold outer / 10-fold inner CV; PrediXcan framework [4]; parallelized across cell types x chromosomes and genes) |
 | `buildDB` | build `{ct}_models_unfiltered.db` (kept for `buildLD` SNP lookup) and gene-filtered `{ct}_models_filtered_signif.db` (`R^2 > 0.01`, CV `p < 0.05`; whole failed genes removed) |
 | `alignGWAS` | align GWAS study/studies to the genotype panel (and write direct TWAS input when meta is skipped) |
 | `metaGWAS` | *(optional)* METAL inverse-variance meta-analysis for multi-study GWAS |
-| `filterGWAS` | *(optional)* post-meta heterogeneity/direction filtering (policy-dependent) |
-| `extractLD` | 1000G dosages for GWAS-ancestry-matched samples aligned to the panel annotation (parallelized across chromosomes) |
+| `filterGWAS` | *(optional)* post-meta heterogeneity filtering (`I^2 > 50%` and `P_het < 0.05`, plus discordant-direction removal under `--gwas-filter-policy legacy`) |
+| `extractLD` | 1000 Genomes Phase 3 [7] reference dosages for GWAS-ancestry-matched samples aligned to the panel annotation (parallelized across chromosomes) |
 | `buildLD` | LD covariance matrices per cell type (parallelized across cell types) |
 | `runTWAS` | S-PrediXcan association per cell type (parallelized across cell types) |
-| `summarizeTWAS` | per-cell-type FDR / Bonferroni result summary |
+| `summarizeTWAS` | per-cell-type Benjamini–Hochberg FDR (`< 0.05`) and Bonferroni (`0.05 / N`, where `N` is the number of modeled genes tested in that cell type) result summary |
 
 `trainModel` dominates total runtime (roughly proportional to cell types x
 chromosomes). `--cores` parallelizes both `(cell_type, chromosome)` jobs and
@@ -489,23 +490,61 @@ are tested for enrichment with `fgsea`, and the MediCell scoring algorithm
 
 1. **`prepLincs`**: Splits TWAS summary
    statistics by z-score sign (`pos`: `zscore > 0`, `neg`: `zscore < 0`) and
-   builds a gene-symbol x cell-type expression matrix (either from `--exp-matrix`
-   or by averaging `inferExp` ENIGMA `enigma.cse.test` across samples per cell type).
-2. **`enrichLincs`**: Runs `fgsea` on
-   the ranked directional TWAS genes against `data/ref/lincs/LINCS_PRL_top250_human.gmt`
-   (or a custom `--lincs-gmt`), annotates hits with L1000 Phase 1/2 perturbation
-   metadata (`GSE92742` and `GSE70138` in `data/ref/lincs/`), and filters hits by
-   significance and NES sign (default `NES < 0`, `pval < 0.05`).
-3. **`scoreLincs`**: Selects the top
-   perturbations per run, extracts their leading-edge genes and per-cell-type
-   TWAS z-scores, computes cross-cell-type expression specificity (`expZscore`),
-   and sums `RankScore = |TWAS_zscore| * expZscore` over each perturbagen's
-   leading-edge genes to produce a perturbagen x cell-type score matrix.
+   prepares a gene-symbol x cell-type expression matrix: pass `--exp-matrix` to
+   supply an external matrix (such as cell-type-aggregated single-cell
+   expression profiles), or omit it to average `inferExp` ENIGMA expression
+   across samples per cell type.
+2. **`enrichLincs`**: Tests FDR-significant directional TWAS genes
+   (`--twas-padj-cutoff 0.05`, `minSize = 10`, `maxSize = 500`) for enrichment
+   with `fgsea` [10] against `data/ref/lincs/LINCS_PRL_top250_human.gmt` (or a
+   custom `--lincs-gmt`). In the default GMT, LINCS L1000 Phase I/II level 5
+   moderated Z-score (MODZ) signatures [8, 9] are consolidated per perturbagen
+   across cell lines, concentrations, and exposure durations using the Prototype
+   Ranked List (PRL) method (Spearman's footrule distance, Kruskal's algorithm,
+   and Borda rank aggregation [11–13]), retaining the top and bottom 250 genes.
+   Hits are annotated with L1000 Phase 1/2 perturbation metadata (`GSE92742` and
+   `GSE70138` in `data/ref/lincs/`) and filtered by NES direction and
+   significance (default `NES < 0`; the manuscript retained FDR-adjusted
+   P-value `< 0.05` via `--lincs-sig-col padj --lincs-sig-cutoff 0.05`, whereas
+   the CLI default is `--lincs-sig-col pval`).
+3. **`scoreLincs`**: Extracts leading-edge genes and per-cell-type TWAS
+   z-scores for the selected perturbagens, standardizes expression across cell
+   types (`expZscore`), and applies the MediCell scoring algorithm below to
+   produce a perturbagen x cell-type score matrix.
+
+#### Scoring algorithm
+
+For each leading-edge gene $g$ in cell type $c$, the magnitude of its genetic
+association is quantified as the absolute cell-type-resolved TWAS Z-score:
+
+$$\beta_{(g,c)} = \lvert Z_{(g,c)}^{\mathrm{TWAS}} \rvert$$
+
+The relative expression specificity of gene $g$ in cell type $c$ is standardized
+across all cell types within the tissue compartment:
+
+$$Z_{(g,c)}^{\mathrm{expr}} = \frac{E_{(g,c)} - \mu_{(g)}}{\sigma_{(g)}}$$
+
+where $E_{(g,c)}$ is the expression level of gene $g$ in cell type $c$, and
+$\mu_{(g)}$ and $\sigma_{(g)}$ are the mean and standard deviation of its
+expression across all cell types in that compartment. For each perturbagen $j$,
+its cell-type-resolved score in cell type $c$ sums the product across its
+leading-edge genes $\mathrm{LE}_j$:
+
+$$S_{(j,c)} = \sum_{g \in \mathrm{LE}_j} \left[\beta_{(g,c)} \times Z_{(g,c)}^{\mathrm{expr}}\right]$$
+
+When multiple significant leading-edge gene sets are identified for the same
+perturbagen within a tissue compartment, contributions across all corresponding
+gene sets are aggregated. For visualization in the manuscript (up to 50
+perturbagens per compartment), entries with Broad Institute identifiers
+(`BRD-*`) and consensus shRNA control signatures (`trt_sh.css`) are excluded
+(`--exclude-pert-pattern "^BRD-|trt_sh\.css"`), and remaining hits are
+ranked in ascending order of nominal GSEA P-value (`--lincs-rank-by pval`,
+`--top-n 50`).
 
 The `R4.4.3` environment defined in `envs/R4.4.3.yml` includes `fgsea`,
 `dplyr`, `tidyr`, `data.table`, and `readxl` (for `.xlsx` inputs) required by
-the LINCS perturbagen prioritization module, selected automatically (`R4.4.3` / `r_4.6.1`) or
-via `--lincs-env <env>`. Large
+the LINCS perturbagen prioritization module, used by default (or override
+via `--lincs-env <env>`). Large
 GMT files (`data/ref/lincs/*.gmt`, >100 MB) are excluded from Git tracking; stage
 them locally under `data/ref/lincs/` or pass `--lincs-gmt`.
 
@@ -557,10 +596,13 @@ python3 medicell.py lincs \
 | `--cell-type` | all | Optional comma/space-separated subset of cell types (`scoreLincs` requires `>= 2`). |
 | `--twas-file` | from TWAS summary | TWAS summary table (defaults to `allcelltype_result.csv` or `FDRsig_allcelltype_result.csv` in `--output-dir`; supports `.csv`, `.tsv`, `.txt`, or `.xlsx` with `--twas-sheet`). |
 | `--twas-gene-col`, `--twas-zscore-col`, `--twas-padj-col`, `--twas-celltype-col` | auto-detect | Explicit column names if your TWAS table uses non-standard headers. |
+| `--twas-padj-cutoff`, `--twas-zscore-cutoff` | `0.05`, `0.25` | Adjusted P-value upper bound and minimum `\|z-score\|` filter applied before `fgsea`. |
 | `--exp-matrix` | from `inferExp` | Pre-built gene-symbol x cell-type CSV (rows = genes, columns = cell types). |
+| `--enigma-rdata` | from `--output-dir` | Explicit `inferExp` ENIGMA RData path when reusing deconvolution output without `--exp-matrix`. |
 | `--lincs-gmt` | `data/ref/lincs/LINCS_PRL_top250_human.gmt` | Perturbation/gene-set GMT file (`--lincs-pert-phase1/2 ""` disables extra annotation). |
-| `--lincs-sig-col`, `--lincs-sig-cutoff`, `--lincs-nes-filter` | `pval`, `0.05`, `neg` | Significance filter (`pval` or `padj`) and NES direction (`neg`, `pos`, `all`). |
-| `--top-n`, `--lincs-rank-by`, `--exclude-pert-pattern` | `50`, `pval`, `^BRD-\|trt_sh\.css` | Top perturbations kept in `scoreLincs`; pass `--exclude-pert-pattern ""` to keep all. |
+| `--lincs-min-size`, `--lincs-max-size` | `10`, `500` | Gene-set size bounds (`minSize` and `maxSize`) passed to `fgsea`. |
+| `--lincs-sig-col`, `--lincs-sig-cutoff`, `--lincs-nes-filter` | `pval`, `0.05`, `neg` | Significance filter (`pval` or `padj`) and NES direction (`neg`, `pos`, `all`); manuscript used `padj`, `0.05`, `neg` for FDR `< 0.05` and `NES < 0`. |
+| `--top-n`, `--lincs-rank-by`, `--exclude-pert-pattern` | `50`, `pval`, `^BRD-\|trt_sh\.css` | Top perturbations kept in `scoreLincs` (matches manuscript display filtering); pass `--exclude-pert-pattern ""` to keep all. |
 
 #### LINCS outputs
 
@@ -570,7 +612,7 @@ Outputs are organized by stage under `<output-dir>/`:
 |---|---|---|
 | Prepared inputs (`prepLincs`) | `{trait}_{label}_{dir}.csv`, `{trait}_{label}_twas_all.tsv`, `{label}_exp_matrix.csv` | Directional TWAS subset for `fgsea`, normalized `Gene`/`CellType`/`Zscore` table, and gene x cell-type expression matrix |
 | Perturbation enrichment (`enrichLincs`) | `LINCS_all_{trait}_{label}_{dir}.csv`, `LINCS_sig_{trait}_{label}_{dir}.csv` | All `fgsea`-tested perturbations and filtered LINCS hits |
-| Perturbagen scoring (`scoreLincs`) | `{label}_{trait}_{dir}.SpeciGenes.txt`, `.LeadingGenesPool.txt`, `.LeadingGenesDrugPairs.txt`, `.twas_zscore.txt`, `.drug_celltype_score.RData`, `.drug_celltype_score.csv` | Top drug leading-edge gene sets, extracted TWAS z-scores, and final drug x cell-type score matrix |
+| Perturbagen scoring (`scoreLincs`) | `{label}_{trait}_{dir}.SpeciGenes.txt`, `.LeadingGenesPool.txt`, `.LeadingGenesDrugPairs.txt`, `.twas_zscore.txt`, `.drug_celltype_score.RData`, `.drug_celltype_score.csv` | Top perturbagen leading-edge gene sets, extracted TWAS z-scores, and final perturbagen x cell-type score matrix |
 
 ## Testing
 
@@ -620,6 +662,19 @@ self-contained synthetic GMT fixture and single-cell-type error guard; with
 Phase 1/2 perturbation annotation. Passing an existing TWAS output directory as
 an argument (`bash test/run_lincs.sh <twas_out_dir>`) also runs the end-to-end
 handoff check.
+
+## Scope and citation
+
+This repository provides the core MediCell computational workflow:
+cell-type-resolved TWAS (`medicell.py --cell-type-twas`) and cell-type-resolved
+perturbagen prioritization (`medicell.py lincs`). Study-specific downstream
+analyses reported in the manuscript—such as multivariate adaptive shrinkage
+(`mashr`), DAVID Gene Ontology enrichment, and external benchmarking against
+scPrediXcan—are outside `medicell.py`.
+
+If you use MediCell in your research, please cite:
+
+> *MediCell: Dissecting how genetic variants influence disease through cell-type-dependent gene regulation* (manuscript submitted).
 
 ## References
 

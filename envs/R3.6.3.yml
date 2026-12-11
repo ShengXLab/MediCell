@@ -1,4 +1,4 @@
-name: r3.6.3
+name: R3.6.3
 channels:
   - https://conda.anaconda.org/conda-forge
 dependencies:

@@ -22,8 +22,8 @@ positional `<step>`).
 | Step (`--<step>`) | Script | Conda Env | Parallelism (`--cores`) | Purpose |
 |---|---|---|---|---|
 | `inferExp` | `M01_ENIGMA.R` | `R4.4.3` | BLAS threads (`OMP`/`OPENBLAS`) | Run `ENIGMA_trace_norm` deconvolution on bulk TPM using single-cell reference profiles and CIBERSORTx fractions; save `enigma.cse.test`. |
-| `normExp` | `M02_DataProcess_exp_fordb.R` | `r3.6.3` | `mclapply` across cell types | Filter genes (`TPM > MC_TPM_MIN` in `>= max(ceil(MC_MIN_PCT * N), MC_MIN_SAMPLES)` samples) and apply per-gene rank-based inverse normal transformation (INT). |
-| `peerCov` | `M02_DataProcess_covariance_for_db.R` | `r3.6.3` | `mclapply` across cell types | Auto-detect covariate layout, dummy-encode `MC_CAT_COVS`, estimate `MC_PEER_NK` PEER hidden factors per cell type, and retain `MC_PEER_KEEP` factors for training. |
+| `normExp` | `M02_DataProcess_exp_fordb.R` | `R3.6.3` | `mclapply` across cell types | Filter genes (`TPM > MC_TPM_MIN` in `>= max(ceil(MC_MIN_PCT * N), MC_MIN_SAMPLES)` samples) and apply per-gene rank-based inverse normal transformation (INT). |
+| `peerCov` | `M02_DataProcess_covariance_for_db.R` | `R3.6.3` | `mclapply` across cell types | Auto-detect covariate layout, dummy-encode `MC_CAT_COVS`, estimate `MC_PEER_NK` PEER hidden factors per cell type, and retain `MC_PEER_KEEP` factors for training. |
 | `trainModel` | `M03_ModelTraining.R` | `R4.4.3` | Outer `(ct x chr)` pool + inner `doParallel` | Train nested-CV elastic-net GReX models (`alpha = 0.5`, `+/- 1 Mb` cis window) for one `(cell_type, chr)` pair via `helpers/gtex_v7_nested_cv_elnet.R`. |
 | `buildDB` | `M04_Makedb.R` | `R4.4.3` | `mclapply` across cell types | Validate 24-column model summaries and canonical `VarID` weights, then assemble `{ct}_models_unfiltered.db` (retained for `buildLD`) and gene-filtered `{ct}_models_filtered_signif.db` (`rho_avg_squared > 0.01`, `zscore_pval < 0.05`). |
 | `alignGWAS` | `M05_DataProcess_GWAS_align4METAL.R` | `R4.4.3` | Single-process | Dispatch GWAS alignment to `helpers/gwas_normalize.R` (standard manifest mode) or `helpers/legacy_sle_align.R` (explicit historical SLE profiles). |
@@ -69,7 +69,7 @@ Invoked by `python3 medicell.py lincs` (or `python3 medicell.py --lincs`).
 
 ## Runtime installation and LD selection contracts
 
-- `../setup.sh` installs ENIGMA into `R4.4.3` and builds PEER with `r3.6.3`;
+- `../setup.sh` installs ENIGMA into `R4.4.3` and builds PEER with `R3.6.3`;
   `check_runtime.R enigma|peer [library]` checks the selected library, required
   ENIGMA APIs/constructor, and a finite native PEER fit. Host-built
   `tools/R_libs/` copies are not injected into runtime search paths.

@@ -30,7 +30,7 @@
 #          `SLE` (`--direction pos`) and `eGFR` (`--direction neg`) per tissue.
 #
 # PREREQUISITES:
-#   - Conda environments required by medicell.py: `R4.4.3`, `r3.6.3`, `imlatools`
+#   - Conda environments required by medicell.py: `R4.4.3`, `R3.6.3`, `imlatools`
 #   - Unpacked LINCS reference data under `data/ref/lincs/`
 #   - Access to cohort & GWAS source files under LIUXY_ROOT (/node1/liuxy)
 #     and ZHAOQ_ROOT (/node1/zhaoq)

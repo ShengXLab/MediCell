@@ -17,8 +17,6 @@ genetic effects. It has two modules:
    weighted by how specifically each gene is expressed in a cell type. Summing
    over the leading-edge genes gives a perturbagen × cell-type score matrix.
 
-Numbers in square brackets refer to the [References](#references).
-
 
 ## Workflow
 
@@ -41,14 +39,9 @@ for archive names and checksums.
 
 ## Installation
 
-Requirements: an `x86_64` Linux system with Conda. Creating the YAML
-environments **alone does not install ENIGMA or PEER**; run `setup.sh` as
-described below.
+Requirements: `x86_64` Linux with Conda.
 
-1. Provide METAL and MetaXcan (under `tools/`, or pass `--metal-bin` and
-   `--metaxcan-dir`) and, for the LINCS module, place the LINCS reference files
-   under `data/ref/lincs/`. If you have the separate release archives, verify
-   and extract them from the repository root:
+1. Extract METAL, MetaXcan, and the LINCS reference archive from the repository root (or supply your own paths via `--metal-bin` and `--metaxcan-dir`):
 
 ```bash
 (cd release && sha256sum -c SHA256SUMS)
@@ -56,39 +49,21 @@ tar xzf release/medicell-software.tar.gz --strip-components=1 -C . MediCell/tool
 tar xzf release/medicell-ref-data.tar.gz -C data
 ```
 
-2. Create the Conda environments and install ENIGMA and PEER from source:
+2. Create the Conda environments (`R4.4.3`, `R3.6.3`, `imlatools`) and install ENIGMA and PEER:
 
 ```bash
 bash setup.sh
 ```
 
-`setup.sh` creates any missing environments (reusing existing ones), builds
-ENIGMA into `R4.4.3` and PEER into `r3.6.3`, and checks each environment. If an
-existing `r3.6.3` environment lacks PEER's build tools (CMake 3, SWIG, make,
-and GCC 9, listed in `envs/r3.6.3.yml`), `setup.sh` installs them before
-building PEER; any other missing dependency in an existing environment should
-be installed to match its YAML file before retrying.
-
-| Component | Runtime | Installation |
+| Component | Environment | Source |
 |---|---|---|
-| ENIGMA 0.1.5 [2] | `R4.4.3` | Public [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA), pinned at `d84722d82019de54b1dc29828853d5eaac5a6d0d` |
-| PEER 1.0 [3] | `r3.6.3` | Public [PMBio/peer](https://github.com/PMBio/peer), pinned at `40bc4b2cd92459ce42f44dfe279717436395f3f6`, compiled with this R |
-| Python / bcftools | `imlatools` | `envs/imlatools.yml`; bcftools >= 1.9 with `+fill-tags` AF support |
-| METAL [6] / MetaXcan [5] | `tools/` or explicit CLI paths | Separate release archive |
-| Reference databases | `data/ref/` | Separate reference archive |
+| ENIGMA 0.1.5 [2] | `R4.4.3` | [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA) (`d84722d`) |
+| PEER 1.0 [3] | `R3.6.3` | [PMBio/peer](https://github.com/PMBio/peer) (`40bc4b2`) |
+| Python / bcftools | `imlatools` | `envs/imlatools.yml` |
+| METAL [6] / MetaXcan [5] | `tools/` | Separate release archive |
+| LINCS reference data | `data/ref/lincs/` | Separate reference archive |
 
-Useful options: `--skip-env-create` (use existing Conda environments),
-`--reinstall` (rebuild ENIGMA and PEER), `--r-env` / `--peer-env` / `--py-env`
-(custom environment names), and `--env-base` (pre-built portable environments
-that already include ENIGMA and PEER). During pipeline runs, MediCell unsets
-inherited `R_HOME` and `R_LIBS*` variables and ignores user/site `.Renviron` and
-`.Rprofile` startup files (including inside Bash steps) so system R settings
-cannot interfere; install any extra R packages directly in the selected Conda
-environment.
-
-For a server without GitHub access, copy the ENIGMA and PEER source archives
-(or source directories, **not installed R package directories**) to the server
-and run:
+For servers without GitHub access, pass local ENIGMA and PEER source archives:
 
 ```bash
 bash setup.sh --skip-env-create \
@@ -96,18 +71,10 @@ bash setup.sh --skip-env-create \
     --peer-src /path/to/peer-source.tar.gz
 ```
 
-Offline mode only replaces source downloads: the three Conda environments and
-their dependencies (including PEER's build tools) must already exist on the
-server. Supplied sources are copied to a temporary build directory and are not
-modified.
-
-3. Verify that ENIGMA, PEER, Python, and bcftools work:
+3. Verify the installation:
 
 ```bash
 bash setup.sh --check-only
-# Or check each R runtime directly, without activating the other R:
-conda run -n R4.4.3 Rscript --vanilla script/check_runtime.R enigma
-conda run -n r3.6.3 Rscript --vanilla script/check_runtime.R peer
 ```
 
 ## Usage
@@ -398,7 +365,7 @@ Environment and tools (defaults match `envs/*.yml` and `tools/`):
 
 | Parameter | Description |
 |---|---|
-| `--r-env` / `--peer-env` / `--py-env` | Conda envs (default `R4.4.3` / `r3.6.3` / `imlatools`) |
+| `--r-env` / `--peer-env` / `--py-env` | Conda envs (default `R4.4.3` / `R3.6.3` / `imlatools`) |
 | `--metaxcan-dir` | MetaXcan directory (default `tools/MetaXcan`) |
 | `--metal-bin` | METAL binary (default `tools/METAL/metal`) |
 | `--bcftools` / `--bcf-plugins` | bcftools executable / plugin dir |
@@ -591,7 +558,7 @@ for the expected layout).
 
 ### Running the full test suite
 
-With the three Conda environments (`R4.4.3`, `r3.6.3`, `imlatools`), external
+With the three Conda environments (`R4.4.3`, `R3.6.3`, `imlatools`), external
 `tools/`, and `test/data/` in place, run from the repository root:
 
 ```bash

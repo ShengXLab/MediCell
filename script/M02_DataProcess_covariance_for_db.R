@@ -1,5 +1,5 @@
 # M02: PEER residual factors as covariates for model training (generic, all tissues)
-# conda env: r3.6.3 (PEER)
+# conda env: R3.6.3 (PEER)
 #
 # Covariates input (MC_COVARIATES): tab- or space-separated txt with header.
 # Two layouts are auto-detected against the expression sample IDs:

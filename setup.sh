@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 R_ENV=R4.4.3
-PEER_ENV=r3.6.3
+PEER_ENV=R3.6.3
 PY_ENV=imlatools
 ENIGMA_SRC=""
 PEER_SRC=""
@@ -14,7 +14,7 @@ CORES=2
 usage() {
     cat <<'HELP'
 Usage: bash setup.sh [options]
-Creates R4.4.3 (ENIGMA), r3.6.3 (PEER), and imlatools (Python/bcftools).
+Creates R4.4.3 (ENIGMA), R3.6.3 (PEER), and imlatools (Python/bcftools).
 ENIGMA and PEER are installed from pinned public source, not copied R binaries.
   --check-only         Check actual package APIs; do not install anything
   --skip-env-create    Use existing Conda environments
@@ -22,7 +22,7 @@ ENIGMA and PEER are installed from pinned public source, not copied R binaries.
   --enigma-src PATH    Offline ENIGMA source directory or .tar.gz archive
   --peer-src PATH      Offline PMBio/peer source directory or .tar.gz archive
   --r-env NAME         ENIGMA environment (default R4.4.3)
-  --peer-env NAME      PEER environment (default r3.6.3)
+  --peer-env NAME      PEER environment (default R3.6.3)
   --py-env NAME        Python environment (default imlatools)
   --cores N            PEER build jobs (default 2)
   --help               Show this help
@@ -82,7 +82,7 @@ if [[ "$CHECK_ONLY" == 1 ]]; then
 fi
 if [[ "$SKIP_CREATE" != 1 ]]; then
     names=("$R_ENV" "$PEER_ENV" "$PY_ENV")
-    files=(R4.4.3 r3.6.3 imlatools)
+    files=(R4.4.3 R3.6.3 imlatools)
     for i in 0 1 2; do
         if run_in "${names[$i]}" true >/dev/null 2>&1; then
             echo "Using existing environment: ${names[$i]} (not recreated or updated)"

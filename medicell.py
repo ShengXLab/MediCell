@@ -434,7 +434,7 @@ def build_twas_parser():
     env = p.add_argument_group("environment and tools")
     env.add_argument("--env-base", default="", help="portable conda-pack environment root")
     env.add_argument("--r-env", default="R4.4.3", help="conda env with R 4.4.3 + ENIGMA")
-    env.add_argument("--peer-env", default="r3.6.3", help="conda env with R 3.6.3 + PEER")
+    env.add_argument("--peer-env", default="R3.6.3", help="conda env with R 3.6.3 + PEER")
     env.add_argument("--py-env", default="imlatools", help="conda env with MetaXcan runtime")
     env.add_argument("--metaxcan-dir", default=os.path.join(REPO, "tools", "MetaXcan"))
     env.add_argument("--metal-bin", default=os.path.join(REPO, "tools", "METAL", "metal"))
@@ -1044,7 +1044,7 @@ def run_twas_mode(argv):
     args = parse_args(argv)
     env_base = abspath_opt(args.env_base)
     if env_base and args.metal_bin == os.path.join(REPO, "tools", "METAL", "metal"):
-        args.metal_bin = os.path.join(env_base, "r3.6.3", "bin", "metal")
+        args.metal_bin = os.path.join(env_base, args.peer_env, "bin", "metal")
     step_envs = {
         "inferExp": args.r_env,
         "normExp": args.peer_env,

@@ -23,7 +23,7 @@ class RuntimeSetupTests(unittest.TestCase):
         for option in ('--check-only', '--enigma-src', '--peer-src'):
             self.assertIn(option, result.stdout)
         self.assertIn('R4.4.3', result.stdout)
-        self.assertIn('r3.6.3', result.stdout)
+        self.assertIn('R3.6.3', result.stdout)
 
     def test_installer_check_only(self):
         # The probe must work with the actual supported bcftools/GT interface.
@@ -99,7 +99,7 @@ class RuntimeSetupTests(unittest.TestCase):
                 conda_path = shutil.which(medicell.conda_exe()) or medicell.conda_exe()
                 return Path(conda_path).resolve().parent.parent / 'envs'
 
-            for name, package in [('R4.4.3', 'ENIGMA'), ('r3.6.3', 'peer')]:
+            for name, package in [('R4.4.3', 'ENIGMA'), ('R3.6.3', 'peer')]:
                 expr = ('stopifnot(Sys.getenv("MC_POISONED_STARTUP") == ""); '
                         'stopifnot(!any(grepl("wrong-R-library", .libPaths()))); '
                         'stopifnot(normalizePath(find.package("' + package + '")) == '
@@ -121,7 +121,7 @@ class RuntimeSetupTests(unittest.TestCase):
         clean_env = {k: v for k, v in os.environ.items()
                      if k not in ('R_HOME', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE', 'LD_LIBRARY_PATH')}
         with tempfile.TemporaryDirectory() as empty:
-            for env, role, package in [('R4.4.3', 'enigma', 'ENIGMA'), ('r3.6.3', 'peer', 'peer')]:
+            for env, role, package in [('R4.4.3', 'enigma', 'ENIGMA'), ('R3.6.3', 'peer', 'peer')]:
                 with self.subTest(env=env):
                     result = subprocess.run([medicell.conda_exe(), 'run', '-n', env, '--no-capture-output',
                                              'Rscript', '--vanilla', str(ROOT / 'script/check_runtime.R'),

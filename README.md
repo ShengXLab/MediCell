@@ -30,88 +30,65 @@ the MediCell scoring algorithm (see [Section 2](#2-cell-type-resolved-perturbage
 ![MediCell analysis workflow](docs/workflow.png)
 
 
-## Source-only distribution
+## Repository contents
 
-The Git checkout contains current pipeline code, retained historical scripts,
-environment definitions, verification scripts, and documentation. Private
-biological inputs, cohort-derived fixtures, and trained models are not included.
-The retained study manifest and historical data-directory description are
-configuration/documentation, not biological payloads.
-
-The original software and public LINCS reference archives are separate from
-ordinary Git files. See the [distribution asset index](release/README.md) for
-archive names, checksums, contents, and compatibility notes. Publishing this
-index does not itself upload GitHub Release attachments. Do not add private
-cohort data to the repository or its release assets.
+This repository includes the MediCell pipeline code, Conda environment files,
+tests, and documentation. Private cohort data and trained models are not
+included. External tools (METAL and MetaXcan) and the public LINCS reference
+archive are distributed separately; see [release/README.md](release/README.md)
+for archive names and checksums.
 
 
 ## Installation
 
-Requirements: an `x86_64` Linux system with Conda. Use the scripts and YAMLs
-from the same checkout/version. Creating the YAML environments **alone does not
-install ENIGMA or PEER**; run `setup.sh` as described below.
+Requirements: an `x86_64` Linux system with Conda. Creating the YAML
+environments **alone does not install ENIGMA or PEER**; run `setup.sh` as
+described below.
 
-1. Provide separately obtained tool/reference assets (or supply your own METAL
-   and MetaXcan paths with `--metal-bin` and `--metaxcan-dir`). If authorized
-   archives were supplied separately, their expected extraction layout is:
+1. Provide METAL and MetaXcan (under `tools/`, or pass `--metal-bin` and
+   `--metaxcan-dir`) and, for the LINCS module, place the LINCS reference files
+   under `data/ref/lincs/`. If you have the separate release archives, verify
+   and extract them from the repository root:
 
 ```bash
-# Run from the current MediCell checkout; obtain archives separately.
 (cd release && sha256sum -c SHA256SUMS)
-# Extract tools only: do not overwrite current code with the historical bundle.
 tar xzf release/medicell-software.tar.gz --strip-components=1 -C . MediCell/tools/METAL MediCell/tools/MetaXcan
 tar xzf release/medicell-ref-data.tar.gz -C data
 ```
 
-The reference archive belongs under `MediCell/data/`, producing `data/ref/lincs/`.
-An older release archive may predate the current source: use `setup.sh`,
-`envs/`, and `script/` from the same version as `medicell.py`.
-A Git checkout does not include the ignored `tools/` binaries or reference data.
-
-2. Create the runtimes and install the two source-only R packages:
+2. Create the Conda environments and install ENIGMA and PEER from source:
 
 ```bash
 bash setup.sh
 ```
 
-The installer creates any missing environments and reuses existing ones
-without recreating them. Each R package is built from source into the library
-of its own environment (`.Library`): ENIGMA into `R4.4.3` and PEER into
-`r3.6.3`. Neither package is installed into the Python environment
-(`imlatools`), and pre-built R libraries or R 3.4.3 binaries from older release
-bundles are not used. The installer stops with an error if a functional check
-fails.
-
-PEER's native code is compiled with CMake 3, SWIG, make and GCC 9, which are
-listed in the `r3.6.3` YAML. If an existing `r3.6.3` environment lacks these
-tools, `setup.sh` installs them before building PEER. For any other missing
-dependency in an existing environment, compare it with its YAML and install the
-missing packages before retrying.
+`setup.sh` creates any missing environments (reusing existing ones), builds
+ENIGMA into `R4.4.3` and PEER into `r3.6.3`, and checks each environment. If an
+existing `r3.6.3` environment lacks PEER's build tools (CMake 3, SWIG, make,
+and GCC 9, listed in `envs/r3.6.3.yml`), `setup.sh` installs them before
+building PEER; any other missing dependency in an existing environment should
+be installed to match its YAML file before retrying.
 
 | Component | Runtime | Installation |
 |---|---|---|
 | ENIGMA 0.1.5 [2] | `R4.4.3` | Public [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA), pinned at `d84722d82019de54b1dc29828853d5eaac5a6d0d` |
 | PEER 1.0 [3] | `r3.6.3` | Public [PMBio/peer](https://github.com/PMBio/peer), pinned at `40bc4b2cd92459ce42f44dfe279717436395f3f6`, compiled with this R |
-| Python / bcftools | `imlatools` | `envs/imlatools.yml`; bcftools >= 1.9 with `+fill-tags` AF support; no ENIGMA/PEER installation here |
-| METAL [6] / MetaXcan [5] | `tools/` or explicit CLI paths | Separate release assets; not rebuilt by `setup.sh` |
+| Python / bcftools | `imlatools` | `envs/imlatools.yml`; bcftools >= 1.9 with `+fill-tags` AF support |
+| METAL [6] / MetaXcan [5] | `tools/` or explicit CLI paths | Separate release archive |
 | Reference databases | `data/ref/` | Separate reference archive |
 
-If you already created all three YAML environments, run
-`bash setup.sh --skip-env-create`. Use `--reinstall` to force a source rebuild;
-`--r-env`, `--peer-env`, and `--py-env` select alternative Conda names.
-The runtime no longer injects old `tools/R_libs/` copies, which may contain
-non-relocatable or incompatible compiled libraries. `--env-base` portable
-runtimes must already contain the packages in their own R libraries.
-The pipeline always runs the R of the selected Conda environment. When it
-starts an R step, it unsets any inherited `R_HOME` and `R_LIBS*` variables and
-skips the user- and site-level `.Renviron` and `.Rprofile` files. This also
-applies to R called from inside Bash steps. A different R installation on the
-machine therefore cannot change the runtime that `setup.sh` checked. Install
-any additional R packages into the selected Conda environment instead of using
-`R_LIBS` or startup profiles.
+Useful options: `--skip-env-create` (use existing Conda environments),
+`--reinstall` (rebuild ENIGMA and PEER), `--r-env` / `--peer-env` / `--py-env`
+(custom environment names), and `--env-base` (pre-built portable environments
+that already include ENIGMA and PEER). During pipeline runs, MediCell unsets
+inherited `R_HOME` and `R_LIBS*` variables and ignores user/site `.Renviron` and
+`.Rprofile` startup files (including inside Bash steps) so system R settings
+cannot interfere; install any extra R packages directly in the selected Conda
+environment.
 
-For a server without GitHub access, transfer the pinned source archives (or
-source directories, **not installed R package directories**) and run:
+For a server without GitHub access, copy the ENIGMA and PEER source archives
+(or source directories, **not installed R package directories**) to the server
+and run:
 
 ```bash
 bash setup.sh --skip-env-create \
@@ -119,14 +96,12 @@ bash setup.sh --skip-env-create \
     --peer-src /path/to/peer-source.tar.gz
 ```
 
-Offline mode only replaces the source downloads. `setup.sh` cannot download
-Conda packages without network access, so the three Conda environments must
-already exist with all of their dependencies, including the PEER build tools
-listed above. Sources are copied/extracted to a private temporary build
-directory; the supplied sources are not modified. Release bundles built by
-`make_bundle.sh` include this installer, not host-built ENIGMA/PEER libraries.
+Offline mode only replaces source downloads: the three Conda environments and
+their dependencies (including PEER's build tools) must already exist on the
+server. Supplied sources are copied to a temporary build directory and are not
+modified.
 
-3. Check package loading, actual APIs/native PEER fitting, and bcftools AF support:
+3. Verify that ENIGMA, PEER, Python, and bcftools work:
 
 ```bash
 bash setup.sh --check-only
@@ -170,7 +145,7 @@ python3 medicell.py --output-dir run_out --cell-type-twas \
     --gwas-manifest      path/to/gwas_manifest.tsv --gwas-id TRAIT \
     --g1000-vcf-pattern  path/to/1000G/ALL.chr{chr}.phase3...genotypes.vcf.gz \
     --g1000-panel        path/to/1000G/integrated_call_samples_v3.20130502.ALL.panel \
-    --ld-population     EUR,EAS \
+    --ld-population      EUR,EAS \
     --gene-pos           path/to/gene_pos_grch37.82.csv
 ```
 
@@ -218,9 +193,9 @@ Canonical step names:
 | `runTWAS` | LD label matching `buildLD`; uses `buildDB` + `buildLD` + `filterGWAS` / `--gwas-summary` |
 | `summarizeTWAS` | `--gene-pos` |
 
-Other steps use upstream results and need no additional original data
-arguments. For multiple steps, provide the union of their required inputs.
-Existing tool and environment options still apply.
+All other steps read outputs from earlier steps. For multiple steps, provide the
+union of their required inputs. Existing tool and environment options still
+apply.
 
 #### GWAS modes
 
@@ -262,12 +237,12 @@ The active GWAS configuration is recorded under `{output-dir}/`, so re-running
 - `--twas-model-set filtered-signif|unfiltered` (default `filtered-signif`) selects the database for `runTWAS`. `buildDB` always retains `{ct}_models_unfiltered.db` for `buildLD` SNP lookup and generates `{ct}_models_filtered_signif.db` by filtering whole genes (`R^2 > 0.01` and CV `p < 0.05`, dropping unqualified genes entirely).
 - `--training-population` is optional metadata for `buildDB` (default `unspecified`).
 
-Sample IDs default to exact matching and gene annotations default to the
-standard schema. Old inputs requiring R-style sample names or a missing
-`gene_id` column must explicitly select `--sample-id-policy legacy-rnames`
-or `--gene-annot-format legacy-name-is-id`, respectively. Use separate output
-directories for separate cohorts. `--ld-panel-id` names the LD panel independently
-of the training population.
+By default, sample IDs are matched exactly and `--gene-annot` expects standard
+columns including `gene_id`. If your files use R-sanitized sample names or omit
+`gene_id`, pass `--sample-id-policy legacy-rnames` or
+`--gene-annot-format legacy-name-is-id`. Use a separate `--output-dir` for each
+cohort. `--ld-panel-id` names the LD panel independently of the training
+population.
 
 #### LD population selection and reuse
 
@@ -287,8 +262,8 @@ python3 medicell.py --extractLD --output-dir run_out --cell-type B,CD4T \
 once). Codes are case-insensitive; the generated list preserves panel row
 order. Unknown/unrepresented codes, malformed panels, fewer than two samples,
 or any selected sample missing from a VCF cause an error rather than silently
-changing the population. AF is computed on the input VCF **before** sample
-subsetting, preserving the original pipeline semantics.
+changing the population. Allele frequencies are computed on the input VCF before
+subsetting samples.
 
 Alternatively, supply a custom one-ID-per-line list:
 
@@ -320,13 +295,12 @@ python3 medicell.py --extractLD --output-dir run_out --cell-type B,CD4T \
     --ld-dosage-dir path/to/already_subset_dosages --ld-panel-id EUR_EAS
 ```
 
-This last mode aligns existing `chr10_EUR_EAS.txt.gz` dosages; it does not
-extract a new subset. Do not combine it with `--ld-population`/`--g1000-panel`.
-Legacy combinations with `--g1000-sample-list` warn that the list is not applied.
-Fresh extraction writes `chr{chr}_{panel}.samples.txt` and per-chromosome
-metadata recording selection mode/source, populations, sample count, and
-sample-list SHA-256. Re-extraction under an existing label rejects a different
-or unverifiable sample list; use another label/directory instead.
+This mode aligns existing `chr{chr}_{panel}.txt.gz` files instead of extracting
+a new subset. Do not combine `--ld-dosage-dir` with `--ld-population` or
+`--g1000-panel` (and note that `--g1000-sample-list` is ignored in this mode).
+Fresh extraction saves the sample list and metadata alongside the dosages;
+re-running extraction under the same `--ld-panel-id` requires the same sample
+list, otherwise use a new `--ld-panel-id` or output directory.
 
 #### Parameters
 
@@ -336,7 +310,7 @@ according to the selected steps above; tuning options retain their defaults:
 | Parameter | Description |
 |---|---|
 | `--output-dir` | run directory; all results are written here |
-| `--bulk-tpm` | bulk TPM expression matrix (genes x samples) |
+| `--bulk-tpm` | bulk TPM expression matrix (genes × samples) |
 | `--enigma-ref` | single-cell reference matrix (TPM, aggregated by cell type) |
 | `--cibersortx-frax` | externally estimated CIBERSORTx cell-type fractions passed into `inferExp` (ENIGMA) instead of internal fraction estimation |
 | `--covariates` | covariates txt, first column = sample ID, then covariate columns (required for `peerCov`; format below) |
@@ -361,7 +335,7 @@ Input contracts:
 | `--sample-id-policy` | `exact` (default) or explicitly selected `legacy-rnames` |
 | `--cov-layout` | `auto`, `samples` or `covariates` (default auto) |
 | `--gene-annot-format` | `standard` (default) or explicitly selected `legacy-name-is-id` |
-| `--genome-build` | `GRCh37` (default) or `GRCh38`; declared for this cohort's coordinates, no liftover is performed |
+| `--genome-build` | `GRCh37` (default) or `GRCh38`; genome assembly of the input coordinates (no liftover is performed) |
 | `--training-population` | optional population label stored with the trained models (default `unspecified`) |
 | `--gwas-population` | GWAS ancestry metadata; fallback LD label only when no explicit panel label/populations are supplied; never filters samples |
 | `--ld-panel-id` | LD output label; explicit label > selected populations joined by `_` > explicit/recovered `--gwas-population`; no ancestry default |
@@ -376,8 +350,8 @@ Tab- or space-separated with a header. Two layouts are auto-detected:
 
 - **Recommended**: rows = samples, first column = sample ID, then one covariate
   column each. Numeric columns pass through as-is.
-- **Legacy** (OneK1K-style): rows = covariates, columns = samples, first column
-  = covariate names.
+- **Transposed**: rows = covariates, columns = samples, first column = covariate
+  names.
 
 Columns listed in `--cat-cov` are treated as categorical and dummy-encoded,
 and levels with fewer than `--min-level-count` samples are dropped.
@@ -387,17 +361,17 @@ id	age	sex	pc1	...	RIN	Sclerosis	Batch
 sample1	54	0	0.01	...	7.2	0.15	3
 sample2	47	1	-0.02	...	6.8	0.04	1
 ```
-To reuse a phenotype table stored in an RData file (e.g. the kidney
-`QTLData.RData` with `AAglomPhe2`/`AAtubPhe2`), export it once:
+To export a covariate table stored as a data frame in an RData file (e.g.,
+`phenotypes.RData` containing `pheno_df`):
 
 ```r
-load("QTLData.RData")
-# put numeric covariates first, then the categorical ones you will list in --cat-cov
-write.table(cbind(id = rownames(AAglomPhe2), AAglomPhe2),
-            "glom_covariates.txt", sep = "\t", quote = FALSE)
+load("phenotypes.RData")
+# put numeric covariates first, then the categorical ones listed in --cat-cov
+write.table(cbind(id = rownames(pheno_df), pheno_df),
+            "covariates.txt", sep = "\t", quote = FALSE)
 ```
 
-then run with `--covariates glom_covariates.txt --cat-cov Pairend,Gender,Batch`.
+then run with `--covariates covariates.txt --cat-cov Sex,Batch`.
 
 Run control:
 
@@ -420,16 +394,14 @@ Run control:
 | `--gwas-summary` | pre-QC'd GWAS summary for `runTWAS`; automatically skips `alignGWAS`/`metaGWAS`/`filterGWAS` when used with `--cell-type-twas` |
 | `--skip-gwas-meta` | skip optional `metaGWAS`/`filterGWAS` for a single pre-QC'd study in `--gwas-manifest` |
 
-Environment/tools (defaults match `envs/*.yml` and bundled `tools/`):
+Environment and tools (defaults match `envs/*.yml` and `tools/`):
 
 | Parameter | Description |
 |---|---|
-| `--r-env` / `--peer-env` / `--py-env` | conda envs (default `R4.4.3` / `r3.6.3` / `imlatools`) |
-| `--metaxcan-dir` | MetaXcan checkout (default `tools/MetaXcan`) |
+| `--r-env` / `--peer-env` / `--py-env` | Conda envs (default `R4.4.3` / `r3.6.3` / `imlatools`) |
+| `--metaxcan-dir` | MetaXcan directory (default `tools/MetaXcan`) |
 | `--metal-bin` | METAL binary (default `tools/METAL/metal`) |
 | `--bcftools` / `--bcf-plugins` | bcftools executable / plugin dir |
-
-`trainModel` always uses the bundled training core, `script/helpers/gtex_v7_nested_cv_elnet.R`.
 
 #### Pipeline steps
 
@@ -438,9 +410,9 @@ Executed in dependency order:
 | Step | What it does |
 |---|---|
 | `inferExp` | ENIGMA trace-norm deconvolution (`preprocess = "log"`, `beta = 1`, default `--alpha 0.1`) using externally estimated CIBERSORTx cell fractions |
-| `normExp` | filter low-expression genes (`TPM > --tpm-min` in at least `max(ceil(--min-pct x N), --min-samples)` samples), followed by per-gene rank-based inverse normal transformation (INT) per cell type |
+| `normExp` | filter low-expression genes (`TPM > --tpm-min` in at least `max(ceil(--min-pct × N), --min-samples)` samples), followed by per-gene rank-based inverse normal transformation (INT) per cell type |
 | `peerCov` | PEER factors + covariates for model training (parallelized across cell types) |
-| `trainModel` | nested-CV elastic-net GReX models (`alpha = 0.5`, `±1 Mb` cis-window around TSS, 5-fold outer / 10-fold inner CV; PrediXcan framework [4]; parallelized across cell types x chromosomes and genes) |
+| `trainModel` | nested-CV elastic-net GReX models (`alpha = 0.5`, `±1 Mb` cis-window around TSS, 5-fold outer / 10-fold inner CV; PrediXcan framework [4]; parallelized across cell types × chromosomes and genes) |
 | `buildDB` | build `{ct}_models_unfiltered.db` (kept for `buildLD` SNP lookup) and gene-filtered `{ct}_models_filtered_signif.db` (`R^2 > 0.01`, CV `p < 0.05`; whole failed genes removed) |
 | `alignGWAS` | align GWAS study/studies to the genotype panel (and write direct TWAS input when meta is skipped) |
 | `metaGWAS` | *(optional)* METAL inverse-variance meta-analysis for multi-study GWAS |
@@ -450,16 +422,13 @@ Executed in dependency order:
 | `runTWAS` | S-PrediXcan association per cell type (parallelized across cell types) |
 | `summarizeTWAS` | per-cell-type Benjamini–Hochberg FDR (`< 0.05`) and Bonferroni (`0.05 / N`, where `N` is the number of modeled genes tested in that cell type) result summary |
 
-`trainModel` dominates total runtime (roughly proportional to cell types x
+`trainModel` dominates total runtime (roughly proportional to cell types ×
 chromosomes). `--cores` parallelizes both `(cell_type, chromosome)` jobs and
 inner gene training, and `--step` / `--chromosome` can also split disjoint
 subsets across separate sessions into the same output directory.
 
-`buildDB` accepts only the current 24-column `trainModel` summaries with
-explicit `gene_name` and `gene_id`. Old 23-column summaries are rejected; rerun
-`trainModel` rather than relying on automatic column repair. The significant-model thresholds
-remain `zscore_pval < 0.05` and `rho_avg_squared > 0.01`. No intermediate
-`{ct}_models.db` is created. Existing cached databases are not deleted.
+`buildDB` filters significant gene models at `zscore_pval < 0.05` and
+`rho_avg_squared > 0.01`, and keeps all modeled genes in `{ct}_models_unfiltered.db`.
 
 #### Outputs
 
@@ -468,7 +437,7 @@ All outputs are organized by stage into subdirectories under `{output-dir}/`:
 | Stage | Key output files | Description |
 |---|---|---|
 | Deconvolution (`inferExp`) | `enigma.cse.trace_alpha_{alpha}.RData`, `myenigma_alpha_{alpha}.RData` | Deconvolved expression array and fitted ENIGMA object |
-| Expression & covariates (`normExp`, `peerCov`) | `{ct}_transformed_expression.txt`, `{ct}_covariates.txt`, `{ct}_peer_res.RData` | Filtered + INT expression (`samples x genes`), model covariates, and raw PEER factors |
+| Expression & covariates (`normExp`, `peerCov`) | `{ct}_transformed_expression.txt`, `{ct}_covariates.txt`, `{ct}_peer_res.RData` | Filtered + INT expression (`samples × genes`), model covariates, and raw PEER factors |
 | Model training (`trainModel`) | `Model_training_{ct}_chr{n}_model_summaries.txt`, `_summary.txt`, `_weights.txt` | Per-chromosome elastic-net model summaries and SNP weights |
 | Prediction databases (`buildDB`) | `{ct}_models_unfiltered.db`, `{ct}_models_filtered_signif.db` | SQLite databases (all models for LD covariance and unfiltered TWAS; `R^2 > 0.01`, `CV p < 0.05` filtered models for `runTWAS`) |
 | GWAS processing (`alignGWAS`, `metaGWAS`, `filterGWAS`) | `gwas_run.json`, `{gwas_id}_meta1.tbl`, `{gwas_id}_meta_filt.tsv` | Recorded GWAS configuration, METAL meta-analysis output, and filtered GWAS statistics |
@@ -489,8 +458,8 @@ are tested for enrichment with `fgsea`, and the MediCell scoring algorithm
 (step 3) then assigns each enriched perturbagen a score in every cell type:
 
 1. **`prepLincs`**: Splits TWAS summary
-   statistics by z-score sign (`pos`: `zscore > 0`, `neg`: `zscore < 0`) and
-   prepares a gene-symbol x cell-type expression matrix: pass `--exp-matrix` to
+   statistics by Z-score sign (`pos`: `zscore > 0`, `neg`: `zscore < 0`) and
+   prepares a gene-symbol × cell-type expression matrix: pass `--exp-matrix` to
    supply an external matrix (such as cell-type-aggregated single-cell
    expression profiles), or omit it to average `inferExp` ENIGMA expression
    across samples per cell type.
@@ -502,15 +471,15 @@ are tested for enrichment with `fgsea`, and the MediCell scoring algorithm
    across cell lines, concentrations, and exposure durations using the Prototype
    Ranked List (PRL) method (Spearman's footrule distance, Kruskal's algorithm,
    and Borda rank aggregation [11–13]), retaining the top and bottom 250 genes.
-   Hits are annotated with L1000 Phase 1/2 perturbation metadata (`GSE92742` and
+   Hits are annotated with L1000 Phase I/II perturbation metadata (`GSE92742` and
    `GSE70138` in `data/ref/lincs/`) and filtered by NES direction and
    significance (default `NES < 0`; the manuscript retained FDR-adjusted
    P-value `< 0.05` via `--lincs-sig-col padj --lincs-sig-cutoff 0.05`, whereas
    the CLI default is `--lincs-sig-col pval`).
 3. **`scoreLincs`**: Extracts leading-edge genes and per-cell-type TWAS
-   z-scores for the selected perturbagens, standardizes expression across cell
+   Z-scores for the selected perturbagens, standardizes expression across cell
    types (`expZscore`), and applies the MediCell scoring algorithm below to
-   produce a perturbagen x cell-type score matrix.
+   produce a perturbagen × cell-type score matrix.
 
 #### Scoring algorithm
 
@@ -544,9 +513,8 @@ ranked in ascending order of nominal GSEA P-value (`--lincs-rank-by pval`,
 The `R4.4.3` environment defined in `envs/R4.4.3.yml` includes `fgsea`,
 `dplyr`, `tidyr`, `data.table`, and `readxl` (for `.xlsx` inputs) required by
 the LINCS perturbagen prioritization module, used by default (or override
-via `--lincs-env <env>`). Large
-GMT files (`data/ref/lincs/*.gmt`, >100 MB) are excluded from Git tracking; stage
-them locally under `data/ref/lincs/` or pass `--lincs-gmt`.
+via `--lincs-env <env>`). Large GMT files (`data/ref/lincs/*.gmt`, >100 MB) are
+not included in Git; place them under `data/ref/lincs/` or pass `--lincs-gmt`.
 
 #### Quick start
 
@@ -588,16 +556,16 @@ python3 medicell.py lincs \
 | Option | Default | Description |
 |---|---|---|
 | `--output-dir` | required | Output root (may reuse an existing TWAS `--output-dir` to read its ENIGMA deconvolution and TWAS summary outputs). |
-| `--cores` | `4` | Unified parallel worker/core budget across all steps (`--training-cores` / `--lincs-cores` still work as overrides). |
+| `--cores` | `4` | Parallel workers/cores across LINCS steps (`--lincs-cores` overrides `fgsea` threads). |
 | `--step` / `--<step>` | `prepLincs,enrichLincs,scoreLincs` | Steps to run (defaults to `prepLincs,scoreLincs` with `--lincs-sig-csv`). |
 | `--trait` | auto / `trait` | Output trait tag; auto-reads `gwas_id` from the recorded GWAS metadata in `--output-dir` if present. |
 | `--label` / `--tissue` | `cohort` | Cohort/compartment label used in output file names (no tissue presets). |
-| `--direction` | `pos` | TWAS z-score direction: `pos` (`>0`), `neg` (`<0`), or `both`. |
+| `--direction` | `pos` | TWAS Z-score direction: `pos` (`>0`), `neg` (`<0`), or `both`. |
 | `--cell-type` | all | Optional comma/space-separated subset of cell types (`scoreLincs` requires `>= 2`). |
 | `--twas-file` | from TWAS summary | TWAS summary table (defaults to `allcelltype_result.csv` or `FDRsig_allcelltype_result.csv` in `--output-dir`; supports `.csv`, `.tsv`, `.txt`, or `.xlsx` with `--twas-sheet`). |
 | `--twas-gene-col`, `--twas-zscore-col`, `--twas-padj-col`, `--twas-celltype-col` | auto-detect | Explicit column names if your TWAS table uses non-standard headers. |
-| `--twas-padj-cutoff`, `--twas-zscore-cutoff` | `0.05`, `0.25` | Adjusted P-value upper bound and minimum `\|z-score\|` filter applied before `fgsea`. |
-| `--exp-matrix` | from `inferExp` | Pre-built gene-symbol x cell-type CSV (rows = genes, columns = cell types). |
+| `--twas-padj-cutoff`, `--twas-zscore-cutoff` | `0.05`, `0.25` | Adjusted P-value upper bound and minimum `\|Z-score\|` filter applied before `fgsea`. |
+| `--exp-matrix` | from `inferExp` | Pre-built gene-symbol × cell-type CSV (rows = genes, columns = cell types). |
 | `--enigma-rdata` | from `--output-dir` | Explicit `inferExp` ENIGMA RData path when reusing deconvolution output without `--exp-matrix`. |
 | `--lincs-gmt` | `data/ref/lincs/LINCS_PRL_top250_human.gmt` | Perturbation/gene-set GMT file (`--lincs-pert-phase1/2 ""` disables extra annotation). |
 | `--lincs-min-size`, `--lincs-max-size` | `10`, `500` | Gene-set size bounds (`minSize` and `maxSize`) passed to `fgsea`. |
@@ -610,24 +578,21 @@ Outputs are organized by stage under `<output-dir>/`:
 
 | Stage | Key output files | Description |
 |---|---|---|
-| Prepared inputs (`prepLincs`) | `{trait}_{label}_{dir}.csv`, `{trait}_{label}_twas_all.tsv`, `{label}_exp_matrix.csv` | Directional TWAS subset for `fgsea`, normalized `Gene`/`CellType`/`Zscore` table, and gene x cell-type expression matrix |
+| Prepared inputs (`prepLincs`) | `{trait}_{label}_{dir}.csv`, `{trait}_{label}_twas_all.tsv`, `{label}_exp_matrix.csv` | Directional TWAS subset for `fgsea`, normalized `Gene`/`CellType`/`Zscore` table, and gene × cell-type expression matrix |
 | Perturbation enrichment (`enrichLincs`) | `LINCS_all_{trait}_{label}_{dir}.csv`, `LINCS_sig_{trait}_{label}_{dir}.csv` | All `fgsea`-tested perturbations and filtered LINCS hits |
-| Perturbagen scoring (`scoreLincs`) | `{label}_{trait}_{dir}.SpeciGenes.txt`, `.LeadingGenesPool.txt`, `.LeadingGenesDrugPairs.txt`, `.twas_zscore.txt`, `.drug_celltype_score.RData`, `.drug_celltype_score.csv` | Top perturbagen leading-edge gene sets, extracted TWAS z-scores, and final perturbagen x cell-type score matrix |
+| Perturbagen scoring (`scoreLincs`) | `{label}_{trait}_{dir}.SpeciGenes.txt`, `.LeadingGenesPool.txt`, `.LeadingGenesDrugPairs.txt`, `.twas_zscore.txt`, `.drug_celltype_score.RData`, `.drug_celltype_score.csv` | Top perturbagen leading-edge gene sets, extracted TWAS Z-scores, and final perturbagen × cell-type score matrix |
 
 ## Testing
 
-The repository includes test scripts under `test/`, but does not distribute
-biological test data. The full smoke suite requires a separately provisioned,
-authorized chromosome 10 fixture under the ignored `test/data/` directory.
-Its expected layout is documented in `test/README.md`. The focused runtime/LD
-tests generate their own synthetic inputs and do not require that private
-fixture (installed runtimes and bcftools are still required).
+Unit tests and standalone LINCS tests run without external cohort data (only
+the Conda environments and `bcftools` are needed). The full end-to-end test
+requires a chromosome 10 test dataset under `test/data/` (see `test/README.md`
+for the expected layout).
 
 ### Running the full test suite
 
-Ensure the three conda environments (`R4.4.3`, `r3.6.3`, `imlatools`) and
-separately provided `tools/` and authorized `test/data/` fixture are available,
-then run from the repository root:
+With the three Conda environments (`R4.4.3`, `r3.6.3`, `imlatools`), external
+`tools/`, and `test/data/` in place, run from the repository root:
 
 ```bash
 bash test/run_full.sh
@@ -638,30 +603,27 @@ and runs two stages sequentially:
 
 1. **Cell-type TWAS**: runs `python3 -u medicell.py --cell-type-twas`
    in single-core mode (`--cores 1 --training-cores 1`) on `CD4T,B` and
-   chromosome `10`, then validates all outputs with `test/check_results.py`
-   (`test/data/manifest.json` SHA-256 checksums, all 12 pipeline steps, SQLite
-   models, LD covariances, S-PrediXcan outputs, and TWAS summary tables).
-2. **LINCS prioritization**: invokes `bash test/run_lincs.sh <twas_out_dir>`
-   and validates outputs with `test/check_lincs_results.py` (standalone
-   directional `prepLincs -> enrichLincs -> scoreLincs` score symmetry,
-   single-cell-type rejection, and—when `data/ref/lincs/` is unpacked—Broad
-   `LINCS_PRL_top250_human.gmt` annotation/scoring and the full TWAS-to-LINCS
-   handoff).
+   chromosome `10`, then validates outputs with `test/check_results.py`
+   (checksums, all 12 pipeline steps, SQLite models, LD covariances,
+   S-PrediXcan outputs, and TWAS summary tables).
+2. **LINCS prioritization**: runs `bash test/run_lincs.sh <twas_out_dir>`
+   and validates outputs with `test/check_lincs_results.py` (score symmetry,
+   single-cell-type check, and—when `data/ref/lincs/` is present—Broad
+   `LINCS_PRL_top250_human.gmt` scoring and the TWAS-to-LINCS handoff).
 
 ### Running LINCS tests standalone
 
-To verify only the LINCS workflow without running the TWAS pipeline:
+To test only the LINCS module without running the TWAS pipeline:
 
 ```bash
 bash test/run_lincs.sh
 ```
 
-Without `data/ref/lincs/` unpacked, standalone mode still exercises the
-self-contained synthetic GMT fixture and single-cell-type error guard; with
-`data/ref/lincs/` present, it additionally tests Broad GMT enrichment and
-Phase 1/2 perturbation annotation. Passing an existing TWAS output directory as
-an argument (`bash test/run_lincs.sh <twas_out_dir>`) also runs the end-to-end
-handoff check.
+Without `data/ref/lincs/`, this runs a built-in synthetic test and verifies the
+single-cell-type error check; with `data/ref/lincs/` present, it also tests
+Broad GMT enrichment and Phase I/II perturbation annotation. Passing an existing
+TWAS output directory (`bash test/run_lincs.sh <twas_out_dir>`) also runs the
+TWAS-to-LINCS handoff check.
 
 ## Scope and citation
 

@@ -133,7 +133,7 @@ multiple `--<step>` flags is supported). Selected steps always execute in
 pipeline order, regardless of argument order; duplicates run only once.
 Only selected steps run: prerequisites are **not** run automatically.
 
-Canonical step names:
+Available steps:
 
 | Step (`--<step>`) | Required data arguments |
 |---|---|
@@ -149,10 +149,6 @@ Canonical step names:
 | `buildLD` | LD label matching `extractLD` (e.g. `--ld-panel-id EUR_EAS`); uses `buildDB` + `extractLD` output |
 | `runTWAS` | LD label matching `buildLD`; uses `buildDB` + `buildLD` + `filterGWAS` / `--gwas-summary` |
 | `summarizeTWAS` | `--gene-pos` |
-
-All other steps read outputs from earlier steps. For multiple steps, provide the
-union of their required inputs. Existing tool and environment options still
-apply.
 
 #### GWAS modes
 

@@ -2,7 +2,7 @@
 # Create the declared runtimes and install ENIGMA/PEER into their own R libraries.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-R_ENV=R4.4.3
+R_ENV=imlatools
 PEER_ENV=R3.6.3
 PY_ENV=imlatools
 ENIGMA_SRC=""
@@ -14,16 +14,16 @@ CORES=2
 usage() {
     cat <<'HELP'
 Usage: bash setup.sh [options]
-Creates R4.4.3 (ENIGMA), R3.6.3 (PEER), and imlatools (Python/bcftools).
+Creates imlatools (Python/bcftools, R 4.4.3, ENIGMA, fgsea) and R3.6.3 (PEER).
 ENIGMA and PEER are installed from pinned public source, not copied R binaries.
   --check-only         Check actual package APIs; do not install anything
   --skip-env-create    Use existing Conda environments
   --reinstall          Rebuild ENIGMA and PEER even if their checks pass
   --enigma-src PATH    Offline ENIGMA source directory or .tar.gz archive
   --peer-src PATH      Offline PMBio/peer source directory or .tar.gz archive
-  --r-env NAME         ENIGMA environment (default R4.4.3)
+  --r-env NAME         R 4.4.3 / ENIGMA environment (default imlatools)
   --peer-env NAME      PEER environment (default R3.6.3)
-  --py-env NAME        Python environment (default imlatools)
+  --py-env NAME        Python / bcftools environment (default imlatools)
   --cores N            PEER build jobs (default 2)
   --help               Show this help
 Requires Conda; online source downloads also require curl.
@@ -48,7 +48,7 @@ while (($#)); do
     esac
 done
 [[ "$CORES" =~ ^[1-9][0-9]*$ ]] || die '--cores must be a positive integer'
-[[ "$R_ENV" != "$PEER_ENV" && "$R_ENV" != "$PY_ENV" && "$PEER_ENV" != "$PY_ENV" ]] || die 'Use separate runtime environments'
+[[ "$R_ENV" != "$PEER_ENV" && "$PY_ENV" != "$PEER_ENV" ]] || die 'PEER requires a separate R 3.6.3 environment'
 CONDA="${CONDA_EXE:-}"
 if [[ -z "$CONDA" ]]; then
     if [[ -x "$HOME/miniforge3/bin/conda" ]]; then CONDA="$HOME/miniforge3/bin/conda"; else CONDA=conda; fi
@@ -81,13 +81,28 @@ if [[ "$CHECK_ONLY" == 1 ]]; then
     exit 0
 fi
 if [[ "$SKIP_CREATE" != 1 ]]; then
-    names=("$R_ENV" "$PEER_ENV" "$PY_ENV")
-    files=(R4.4.3 R3.6.3 imlatools)
-    for i in 0 1 2; do
-        if run_in "${names[$i]}" true >/dev/null 2>&1; then
-            echo "Using existing environment: ${names[$i]} (not recreated or updated)"
+    names=("$PY_ENV" "$PEER_ENV")
+    files=(imlatools R3.6.3)
+    if [[ "$R_ENV" != "$PY_ENV" ]]; then
+        names+=("$R_ENV")
+        files+=(imlatools)
+    fi
+    for i in "${!names[@]}"; do
+        name="${names[$i]}"
+        file="${files[$i]}"
+        if run_in "$name" true >/dev/null 2>&1; then
+            if [[ "$file" == "imlatools" && ( "$name" == "$R_ENV" || "$name" == "$PY_ENV" ) ]] && \
+               ! run_in "$name" bash -c '
+                   python -I -c "import numpy, pandas, scipy, sqlalchemy" >/dev/null 2>&1 &&
+                   command -v bcftools >/dev/null 2>&1 &&
+                   Rscript --vanilla -e "stopifnot(requireNamespace(\"fgsea\", quietly=TRUE), requireNamespace(\"SingleCellExperiment\", quietly=TRUE), requireNamespace(\"glmnet\", quietly=TRUE))" >/dev/null 2>&1'; then
+                echo "Updating existing environment $name from envs/imlatools.yml"
+                env -u LD_LIBRARY_PATH "$CONDA" env update -n "$name" -f "$ROOT/envs/imlatools.yml"
+            else
+                echo "Using existing environment: $name (not recreated or updated)"
+            fi
         else
-            env -u LD_LIBRARY_PATH "$CONDA" env create -n "${names[$i]}" -f "$ROOT/envs/${files[$i]}.yml"
+            env -u LD_LIBRARY_PATH "$CONDA" env create -n "$name" -f "$ROOT/envs/${file}.yml"
         fi
     done
 fi
@@ -198,4 +213,8 @@ else
     check_r "$PEER_ENV" peer
 fi
 check_python
-echo "Runtime setup complete: ENIGMA in $R_ENV; PEER in $PEER_ENV; Python/bcftools in $PY_ENV"
+if [[ "$R_ENV" == "$PY_ENV" ]]; then
+    echo "Runtime setup complete: Python/bcftools and R 4.4.3/ENIGMA in $R_ENV; PEER in $PEER_ENV"
+else
+    echo "Runtime setup complete: ENIGMA in $R_ENV; PEER in $PEER_ENV; Python/bcftools in $PY_ENV"
+fi

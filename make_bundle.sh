@@ -17,7 +17,6 @@ for req in \
     "${REPO_DIR}/README.md" \
     "${REPO_DIR}/setup.sh" \
     "${REPO_DIR}/script/check_runtime.R" \
-    "${REPO_DIR}/envs/R4.4.3.yml" \
     "${REPO_DIR}/envs/R3.6.3.yml" \
     "${REPO_DIR}/envs/imlatools.yml" \
     "${REPO_DIR}/tools/METAL/metal" \

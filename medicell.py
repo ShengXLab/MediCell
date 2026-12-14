@@ -240,10 +240,10 @@ def resolve_lincs_env(env_base, requested):
         return requested
     roots = [env_base] if env_base else conda_env_roots()
     for root in roots:
-        for env_name in ("R4.4.3", "r_4.6.1"):
+        for env_name in ("imlatools", "R4.4.3", "r_4.6.1"):
             if os.path.isdir(os.path.join(root, env_name, "lib", "R", "library", "fgsea")):
                 return env_name
-    return "R4.4.3"
+    return "imlatools"
 
 
 # ---------------------------------------------------------------------------
@@ -433,9 +433,9 @@ def build_twas_parser():
 
     env = p.add_argument_group("environment and tools")
     env.add_argument("--env-base", default="", help="portable conda-pack environment root")
-    env.add_argument("--r-env", default="R4.4.3", help="conda env with R 4.4.3 + ENIGMA")
-    env.add_argument("--peer-env", default="R3.6.3", help="conda env with R 3.6.3 + PEER")
-    env.add_argument("--py-env", default="imlatools", help="conda env with MetaXcan runtime")
+    env.add_argument("--r-env", default="imlatools", help="conda env with R 4.4.3 + ENIGMA (default imlatools)")
+    env.add_argument("--peer-env", default="R3.6.3", help="conda env with R 3.6.3 + PEER (default R3.6.3)")
+    env.add_argument("--py-env", default="imlatools", help="conda env with MetaXcan/bcftools runtime (default imlatools)")
     env.add_argument("--metaxcan-dir", default=os.path.join(REPO, "tools", "MetaXcan"))
     env.add_argument("--metal-bin", default=os.path.join(REPO, "tools", "METAL", "metal"))
     env.add_argument("--bcftools", default="bcftools", help="bcftools executable")

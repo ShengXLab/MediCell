@@ -47,7 +47,7 @@ tar xzf release/medicell-software.tar.gz --strip-components=1 -C . MediCell/tool
 tar xzf release/medicell-ref-data.tar.gz -C data
 ```
 
-2. Create the Conda environments (`R4.4.3`, `R3.6.3`, `imlatools`) and install ENIGMA and PEER:
+2. Create the Conda environments (`imlatools` and `R3.6.3`) and install ENIGMA and PEER:
 
 ```bash
 bash setup.sh
@@ -55,9 +55,9 @@ bash setup.sh
 
 | Component | Environment / Path | Source |
 |---|---|---|
-| ENIGMA 0.1.5 [2] | `R4.4.3` | [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA) (`d84722d`) |
-| PEER 1.0 [3] | `R3.6.3` | [PMBio/peer](https://github.com/PMBio/peer) (`40bc4b2`) |
+| ENIGMA 0.1.5 [2] | `imlatools` | [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA) (`d84722d`) |
 | Python / bcftools | `imlatools` | [`envs/imlatools.yml`](envs/imlatools.yml) |
+| PEER 1.0 [3] | `R3.6.3` | [PMBio/peer](https://github.com/PMBio/peer) (`40bc4b2`) |
 | METAL [6] / MetaXcan [5] | `tools/` | [v0.1.0 release](https://github.com/ShengXLab/MediCell/releases/tag/v0.1.0) ([`medicell-software.tar.gz`](https://github.com/ShengXLab/MediCell/releases/download/v0.1.0/medicell-software.tar.gz)) |
 | LINCS reference data | `data/ref/lincs/` | [v0.1.0 release](https://github.com/ShengXLab/MediCell/releases/tag/v0.1.0) ([`medicell-ref-data.tar.gz`](https://github.com/ShengXLab/MediCell/releases/download/v0.1.0/medicell-ref-data.tar.gz)) |
 
@@ -355,7 +355,7 @@ Environment and tools (defaults match `envs/*.yml` and `tools/`):
 
 | Parameter | Description |
 |---|---|
-| `--r-env` / `--peer-env` / `--py-env` | Conda envs (default `R4.4.3` / `R3.6.3` / `imlatools`) |
+| `--r-env` / `--peer-env` / `--py-env` | Conda envs (default `imlatools` / `R3.6.3` / `imlatools`) |
 | `--metaxcan-dir` | MetaXcan directory (default `tools/MetaXcan`) |
 | `--metal-bin` | METAL binary (default `tools/METAL/metal`) |
 | `--bcftools` / `--bcf-plugins` | bcftools executable / plugin dir |
@@ -467,7 +467,7 @@ perturbagens per compartment), entries with Broad Institute identifiers
 ranked in ascending order of nominal GSEA P-value (`--lincs-rank-by pval`,
 `--top-n 50`).
 
-The `R4.4.3` environment defined in `envs/R4.4.3.yml` includes `fgsea`,
+The `imlatools` environment defined in `envs/imlatools.yml` includes `fgsea`,
 `dplyr`, `tidyr`, `data.table`, and `readxl` (for `.xlsx` inputs) required by
 the LINCS perturbagen prioritization module, used by default (or override
 via `--lincs-env <env>`). Large GMT files (`data/ref/lincs/*.gmt`, >100 MB) are
@@ -548,7 +548,7 @@ for the expected layout).
 
 ### Running the full test suite
 
-With the three Conda environments (`R4.4.3`, `R3.6.3`, `imlatools`), external
+With the two Conda environments (`imlatools` and `R3.6.3`), external
 `tools/`, and `test/data/` in place, run from the repository root:
 
 ```bash

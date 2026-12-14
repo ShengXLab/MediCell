@@ -22,8 +22,12 @@ class RuntimeSetupTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         for option in ('--check-only', '--enigma-src', '--peer-src'):
             self.assertIn(option, result.stdout)
-        self.assertIn('R4.4.3', result.stdout)
+        self.assertIn('imlatools', result.stdout)
         self.assertIn('R3.6.3', result.stdout)
+        conflict = subprocess.run(['bash', str(ROOT / 'setup.sh'), '--peer-env', 'imlatools', '--check-only'],
+                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertNotEqual(conflict.returncode, 0, conflict.stdout)
+        self.assertIn('PEER requires a separate R 3.6.3 environment', conflict.stdout)
 
     def test_installer_check_only(self):
         # The probe must work with the actual supported bcftools/GT interface.
@@ -61,7 +65,7 @@ class RuntimeSetupTests(unittest.TestCase):
 
     def test_runner_isolates_r_configuration_without_mutating_input(self):
         with tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / 'tools/R_libs/R4.4.3').mkdir(parents=True)
+            (Path(tmp) / 'tools/R_libs/imlatools').mkdir(parents=True)
             original = {'PATH': '/usr/bin', 'R_HOME': '/wrong/R',
                         'R_LIBS': '/wrong/library', 'R_LIBS_USER': '/wrong/user-library',
                         'R_LIBS_SITE': '/wrong/site-library',
@@ -70,7 +74,7 @@ class RuntimeSetupTests(unittest.TestCase):
             for base in ('', '/portable'):
                 with self.subTest(base=base), mock.patch.object(medicell, 'REPO', tmp), \
                      mock.patch.object(medicell.subprocess, 'run') as run:
-                    medicell.make_conda_runner(base)('R4.4.3', ['Rscript', '--version'], original)
+                    medicell.make_conda_runner(base)('imlatools', ['Rscript', '--version'], original)
                     child = run.call_args.kwargs['env']
                     for key in ('R_HOME', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE',
                                 'LD_LIBRARY_PATH'):
@@ -99,7 +103,7 @@ class RuntimeSetupTests(unittest.TestCase):
                 conda_path = shutil.which(medicell.conda_exe()) or medicell.conda_exe()
                 return Path(conda_path).resolve().parent.parent / 'envs'
 
-            for name, package in [('R4.4.3', 'ENIGMA'), ('R3.6.3', 'peer')]:
+            for name, package in [('imlatools', 'ENIGMA'), ('R3.6.3', 'peer')]:
                 expr = ('stopifnot(Sys.getenv("MC_POISONED_STARTUP") == ""); '
                         'stopifnot(!any(grepl("wrong-R-library", .libPaths()))); '
                         'stopifnot(normalizePath(find.package("' + package + '")) == '
@@ -121,7 +125,7 @@ class RuntimeSetupTests(unittest.TestCase):
         clean_env = {k: v for k, v in os.environ.items()
                      if k not in ('R_HOME', 'R_LIBS', 'R_LIBS_USER', 'R_LIBS_SITE', 'LD_LIBRARY_PATH')}
         with tempfile.TemporaryDirectory() as empty:
-            for env, role, package in [('R4.4.3', 'enigma', 'ENIGMA'), ('R3.6.3', 'peer', 'peer')]:
+            for env, role, package in [('imlatools', 'enigma', 'ENIGMA'), ('R3.6.3', 'peer', 'peer')]:
                 with self.subTest(env=env):
                     result = subprocess.run([medicell.conda_exe(), 'run', '-n', env, '--no-capture-output',
                                              'Rscript', '--vanilla', str(ROOT / 'script/check_runtime.R'),
@@ -136,11 +140,11 @@ class RuntimeSetupTests(unittest.TestCase):
             envs_dir = root / 'envs_dir'
             (envs_dir / 'r_4.6.1/lib/R/library/fgsea').mkdir(parents=True)
             portable = root / 'portable'
-            (portable / 'R4.4.3/lib/R/library').mkdir(parents=True)
+            (portable / 'imlatools/lib/R/library').mkdir(parents=True)
             with mock.patch.dict(os.environ, {'CONDA_ENVS_DIRS': str(envs_dir), 'CONDA_ENVS_PATH': ''}):
                 self.assertIn(str(envs_dir), medicell.conda_env_roots())
                 self.assertEqual(medicell.resolve_lincs_env('', ''), 'r_4.6.1')
-                self.assertEqual(medicell.resolve_lincs_env(str(portable), ''), 'R4.4.3')
+                self.assertEqual(medicell.resolve_lincs_env(str(portable), ''), 'imlatools')
 
     def test_missing_env_base_fails_fast(self):
         with tempfile.TemporaryDirectory() as tmp:

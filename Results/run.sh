@@ -30,7 +30,7 @@
 #          `SLE` (`--direction pos`) and `eGFR` (`--direction neg`) per tissue.
 #
 # PREREQUISITES:
-#   - Conda environments required by medicell.py: `R4.4.3`, `R3.6.3`, `imlatools`
+#   - Conda environments required by medicell.py: `imlatools`, `R3.6.3`
 #   - Unpacked LINCS reference data under `data/ref/lincs/`
 #   - Access to cohort & GWAS source files under LIUXY_ROOT (/node1/liuxy)
 #     and ZHAOQ_ROOT (/node1/zhaoq)
@@ -193,14 +193,17 @@ run_cmd() {
     "$@"
 }
 
-# Portable R 4.4.3 runner: prefers $HOME/miniforge3/envs/R4.4.3/bin/Rscript,
-# falls back to `conda run -n R4.4.3`, then PATH `Rscript`.
+# Portable R 4.4.3 runner: prefers $HOME/miniforge3/envs/imlatools/bin/Rscript
+# (with fallback to R4.4.3), then `conda run -n imlatools`, then PATH `Rscript`.
 run_r4() {
-    local direct="$HOME/miniforge3/envs/R4.4.3/bin/Rscript"
-    if [[ -x "$direct" ]]; then
-        "$direct" "$@"
-        return
-    fi
+    local env_name
+    for env_name in imlatools R4.4.3; do
+        local direct="$HOME/miniforge3/envs/${env_name}/bin/Rscript"
+        if [[ -x "$direct" ]]; then
+            "$direct" "$@"
+            return
+        fi
+    done
     local conda_bin=""
     if [[ -n "${CONDA_EXE:-}" && -x "${CONDA_EXE}" ]]; then
         conda_bin="$CONDA_EXE"
@@ -210,7 +213,7 @@ run_r4() {
         conda_bin="$(command -v conda)"
     fi
     if [[ -n "$conda_bin" ]]; then
-        "$conda_bin" run -n R4.4.3 --no-capture-output Rscript "$@"
+        "$conda_bin" run -n imlatools --no-capture-output Rscript "$@"
     elif command -v Rscript >/dev/null 2>&1; then
         Rscript "$@"
     else

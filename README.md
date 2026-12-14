@@ -32,16 +32,14 @@ the MediCell scoring algorithm (see [Section 2](#2-cell-type-resolved-perturbage
 
 This repository includes the MediCell pipeline code, Conda environment files,
 tests, and documentation. Private cohort data and trained models are not
-included. External tools (METAL and MetaXcan) and the public LINCS reference
-archive are distributed separately; see [release/README.md](release/README.md)
-for archive names and checksums.
+included.
 
 
 ## Installation
 
 Requirements: `x86_64` Linux with Conda.
 
-1. Extract METAL, MetaXcan, and the LINCS reference archive from the repository root (or supply your own paths via `--metal-bin` and `--metaxcan-dir`):
+1. Download the release archives from [MediCell v0.1.0](https://github.com/ShengXLab/MediCell/releases/tag/v0.1.0) into `release/` and extract METAL, MetaXcan, and the LINCS reference data (or pass your own paths via `--metal-bin` and `--metaxcan-dir`):
 
 ```bash
 (cd release && sha256sum -c SHA256SUMS)
@@ -55,21 +53,13 @@ tar xzf release/medicell-ref-data.tar.gz -C data
 bash setup.sh
 ```
 
-| Component | Environment | Source |
+| Component | Environment / Path | Source |
 |---|---|---|
 | ENIGMA 0.1.5 [2] | `R4.4.3` | [WWXkenmo/ENIGMA](https://github.com/WWXkenmo/ENIGMA) (`d84722d`) |
 | PEER 1.0 [3] | `R3.6.3` | [PMBio/peer](https://github.com/PMBio/peer) (`40bc4b2`) |
-| Python / bcftools | `imlatools` | `envs/imlatools.yml` |
-| METAL [6] / MetaXcan [5] | `tools/` | Separate release archive |
-| LINCS reference data | `data/ref/lincs/` | Separate reference archive |
-
-For servers without GitHub access, pass local ENIGMA and PEER source archives:
-
-```bash
-bash setup.sh --skip-env-create \
-    --enigma-src /path/to/ENIGMA-source.tar.gz \
-    --peer-src /path/to/peer-source.tar.gz
-```
+| Python / bcftools | `imlatools` | [`envs/imlatools.yml`](envs/imlatools.yml) |
+| METAL [6] / MetaXcan [5] | `tools/` | [v0.1.0 release](https://github.com/ShengXLab/MediCell/releases/tag/v0.1.0) ([`medicell-software.tar.gz`](https://github.com/ShengXLab/MediCell/releases/download/v0.1.0/medicell-software.tar.gz)) |
+| LINCS reference data | `data/ref/lincs/` | [v0.1.0 release](https://github.com/ShengXLab/MediCell/releases/tag/v0.1.0) ([`medicell-ref-data.tar.gz`](https://github.com/ShengXLab/MediCell/releases/download/v0.1.0/medicell-ref-data.tar.gz)) |
 
 3. Verify the installation:
 

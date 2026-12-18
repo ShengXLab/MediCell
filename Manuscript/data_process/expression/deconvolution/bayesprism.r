@@ -1,0 +1,37 @@
+#Run with r4.4.3
+library(Seurat)
+ROOT <- getwd()
+RAW <- file.path(ROOT, "raw_data/")
+DIR <- file.path(ROOT, "processed_intermediate/")
+scRNA_dir <- file.path(RAW, "scRNA_seq/")
+ref_dir <- file.path(scRNA_dir, pbmc_6_CellType_10samples.rds)
+onek1k_10sample <- readRDS(ref_dir)
+sc.dat = GetAssayData(onek1k_10sample, layer = "counts", assay = "RNA")
+sc.dat <- t(as.matrix(sc.dat))
+cell.type.labels <- onek1k_10sample@meta.data[colnames(onek1k_10sample), "cell_label"]
+sc.dat_dir <- file.path(DIR, "deconvolution/bayesprism/onek1k_10sample.txt")
+cell.type.labels_dir <- file.path(DIR, "deconvolution/bayesprism/celltype_annotation.txt")
+write.table(sc.dat, file = sc.dat_dir, sep = "\t")
+write.table(cell.type.labels, file = cell.type.labels_dir, sep = "\t", quote = FALSE, row.names = FALSE)
+
+#Run with conda environment bayesprism
+library(BayesPrism)
+library(dplyr)
+ROOT <- getwd()
+RAW <- file.path(ROOT, "raw_data/")
+DIR <- file.path(ROOT, "processed_intermediate/")
+scRNA_dir <- file.path(RAW, "scRNA_seq/")
+
+onek1k_10sample_dir <- file.path(DIR, "deconvolution/bayesprism/onek1k_10sample.txt")
+onek1k_10sample <- read.table(onek1k_10sample_dir, header = TRUE)
+onek1k_10sample <- as.matrix(onek1k_10sample)
+onek1k_pesudobulk_dir <- file.path(scRNA_dir, "pbmc_6_CellType_971samples_pseudobulk_TPM.txt")
+onek1k_pesudobulk <- read.table(onek1k_pesudobulk_dir, header = TRUE, row.names = 1, check.names = FALSE)
+onek1k_pesudobulk <- t(as.matrix(onek1k_pesudobulk))
+onek1k_celltype_dir <- file.path(DIR, "deconvolution/bayesprism/celltype_annotation.txt")
+onek1k_celltype <- read.table(onek1k_celltype_di, header = TRUE, stringsAsFactors = FALSE)
+onek1k_celltype <- onek1k_celltype[,1]
+onek1k_prism <- new.prism(reference = onek1k_10sample, mixture = onek1k_pesudobulk, input.type = "counts", cell.type.labels = onek1k_celltype, key = NULL, cell.state.labels = NULL)
+onek1k.res <- run.prism(prism = onek1k_prism, n.cores = 1)
+onek1k_bayesprism <- file.path(DIR, "deconvolution/bayesprism/pbmc_bayesprism_full_results.RData")
+save(onek1k.res, file = onek1k_bayesprism)

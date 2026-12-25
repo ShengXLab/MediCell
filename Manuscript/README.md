@@ -1,5 +1,6 @@
-This directory contains auxiliary scripts (not main analysis code) and all code used to generate figures in the manuscript, excluding analyses based on web datasets.
-The core main analysis workflow is packaged as `Medicell.py`.
+This directory contains auxiliary scripts (not main analysis code) and all code used to generate figures in the manuscript (including other deconvolution method, other TWAS strategy, and other trait), excluding analyses based on web datasets.
+
+The core main analysis workflow (including analysis of SLE and calculate perturbagen score from lincs)  was packaged as `Medicell.py`.
 
 Raw data used across all analyses includes restricted access datasets from our group and external public repositories, which are therefore not deposited on GitHub.
 

@@ -1,0 +1,48 @@
+#!/bin/bash 
+conda activate scPrediXcan
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)
+ROOT_DIR=$(cd "${SCRIPT_DIR}/../../../" && pwd)
+MEDICELL_ROOT=$(cd "${ROOT_DIR}/../" && pwd)
+
+RAW="${ROOT_DIR}/raw_data/gwas/metabolic/"
+OUT="${ROOT_DIR}/processed_intermediate/GWAS/metabolic/"
+CHAIN_FILE="${MEDICELL_ROOT}/index/hg38ToHg19.over.chain.gz"
+R_SCRIPT="${ROOT_DIR}/other_code/GWAS/metabolic_align.r"
+
+cat <<EOF | while read disease GCST; do
+Glu GCST90474364
+SBP GCST90474636
+UA GCST90474433
+uAlb GCST90474446
+uCr GCST90474438
+uK GCST90474443
+uNa GCST90474451
+EOF
+    do
+    usefile_dir="${RAW}/${disease}_UKB"
+    mkdir -p "${usefile_dir}"
+    zcat "${usefile_dir}/${GCST}.tsv.gz" | \
+    awk 'BEGIN{OFS="\t"} NR>1 {print "chr"$1, $2, $2+length($4)-1, $9}' \
+    > "${usefile_dir}/${GCST}.bed"
+    CrossMap bed "${CHAIN_FILE}" "${usefile_dir}/${GCST}.bed" \
+    > "${usefile_dir}/${GCST}_hg19.bed"
+
+    awk '
+    BEGIN{OFS="\t"}
+    NR==FNR{
+        gsub("chr","",$1);
+        a[$4] = $1 "\t" $2;
+        next
+    }
+    FNR==1{print $0,"chr_hg19","pos_hg19";next}
+    {
+        key = $9
+        print $0, (key in a ? a[key] : "NA\tNA")
+    }
+    ' "${usefile_dir}/${GCST}_hg19.bed" <(zcat "${usefile_dir}/${GCST}.tsv.gz") \
+    | gzip -c > "${usefile_dir}/${disease}_hg19.tsv.gz"
+
+    rm -f "${usefile_dir}/${GCST}.bed" "${usefile_dir}/${GCST}_hg19.bed"
+done
+
+Rscript "${R_SCRIPT}"
